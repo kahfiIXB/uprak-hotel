@@ -2,8 +2,8 @@
 
 ## Current phase
 
-- Stage 8: Testing and Quality Assurance
-- Status: Completed
+- Tahap 5: Modul utama hotel
+- Status: Implementasi modul operasional utama selesai sebagian. Pengaturan sistem dan penukaran voucher ditunda; validasi database mutatif dan uji browser masih pending.
 
 ## Stage 1 - Project foundation
 
@@ -198,71 +198,84 @@
 - Payment and report values are presentation placeholders until Stage 5/6 data services exist.
 - Full visual browser testing and role screenshots remain pending.
 
-## Stage 5 - Backend and CRUD
+## Stage 5 - Main hotel modules
 
 ### Completed
-- Added server-side service modules for room data and overlap-safe reservations.
-- Added Zod validation and RBAC checks for hotel API routes.
-- Added room and room-type CRUD routes.
-- Added facility CRUD routes.
-- Added customer CRUD routes using the existing `User`/`Customer` relationship.
-- Added reservation CRUD/status routes with availability checks and audit logs.
-- Added payment creation/status routes with server-calculated reservation amount validation and payment history.
-- Added housekeeping task creation/update routes integrated with room status.
-- Added availability endpoint for checking occupied periods.
-- Replaced room, reservation, customer, and payment dashboard dummy rows with Prisma/MySQL data.
-- Replaced customer room and facility public listings with database-backed data.
-- Added `Serializable` transaction, pessimistic room lock, and overlapping-period checks for reservations.
+- Replaced dashboard and report placeholders with operational reservation, room, revenue, payment, and activity data.
+- Added CSV export for operational reports.
+- Added reservation search/filter/detail and staff reservation creation, with server-side validation, role checks, status transitions, and audit records.
+- Added customer profile editing and archiving, plus operational guest-profile creation with duplicate/account-conflict checks.
+- Added facility and housekeeping management, including validated task transitions and room-status synchronization.
+- Added extra-service CRUD and customer booking selections using server-side prices already stored in reservation snapshots.
+- Added voucher CRUD for administrators/managers only. Voucher redemption is not connected to reservations.
+- Added customer complaint submission, staff complaint handling, review submission, and review moderation.
+- Added an ADMIN-only, read-only audit log page.
+- Expanded dashboard navigation for the operational modules.
 
 ### Files changed
-- `src/lib/api/authorization.ts`
-- `src/lib/hotel/validators.ts`
-- `src/lib/hotel/room-service.ts`
-- `src/lib/hotel/reservation-service.ts`
-- `app/api/hotel/rooms/route.ts`
-- `app/api/hotel/rooms/[id]/route.ts`
-- `app/api/hotel/room-types/route.ts`
-- `app/api/hotel/room-types/[id]/route.ts`
-- `app/api/hotel/facilities/route.ts`
-- `app/api/hotel/facilities/[id]/route.ts`
-- `app/api/hotel/reservations/route.ts`
-- `app/api/hotel/reservations/[id]/route.ts`
-- `app/api/hotel/availability/route.ts`
-- `app/api/hotel/customers/route.ts`
-- `app/api/hotel/customers/[id]/route.ts`
-- `app/api/hotel/payments/route.ts`
-- `app/api/hotel/payments/[id]/route.ts`
-- `app/api/hotel/housekeeping/route.ts`
-- `app/api/hotel/housekeeping/[id]/route.ts`
 - `app/dashboard/page.tsx`
-- `app/dashboard/rooms/page.tsx`
+- `app/dashboard/reports/page.tsx`
+- `app/dashboard/payments/page.tsx`
 - `app/dashboard/reservations/page.tsx`
 - `app/dashboard/customers/page.tsx`
-- `app/dashboard/payments/page.tsx`
-- `app/page.tsx`
+- `app/dashboard/rooms/page.tsx`
+- `app/dashboard/facilities/page.tsx`
+- `app/dashboard/housekeeping/page.tsx`
+- `app/dashboard/extra-services/page.tsx`
+- `app/dashboard/vouchers/page.tsx`
+- `app/dashboard/complaints/page.tsx`
+- `app/dashboard/reviews/page.tsx`
+- `app/dashboard/audit-logs/page.tsx`
+- `app/api/hotel/reports/export/route.ts`
+- `app/api/hotel/reservations/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/api/hotel/customers/route.ts`
+- `app/api/hotel/customers/[id]/route.ts`
+- `app/api/hotel/facilities/route.ts`
+- `app/api/hotel/facilities/[id]/route.ts`
+- `app/api/hotel/housekeeping/route.ts`
+- `app/api/hotel/housekeeping/[id]/route.ts`
+- `app/api/hotel/extra-services/route.ts`
+- `app/api/hotel/extra-services/[id]/route.ts`
+- `app/api/hotel/vouchers/route.ts`
+- `app/api/hotel/vouchers/[id]/route.ts`
+- `app/api/hotel/complaints/route.ts`
+- `app/api/hotel/complaints/[id]/route.ts`
+- `app/api/hotel/reviews/route.ts`
+- `app/api/hotel/reviews/[id]/route.ts`
 - `app/rooms/page.tsx`
-- `app/facilities/page.tsx`
+- `app/account/feedback/page.tsx`
+- `src/components/dashboard/header.tsx`
+- `src/components/dashboard/sidebar.tsx`
+- `src/components/dashboard/customer-management.tsx`
+- `src/components/dashboard/reservation-management.tsx`
+- `src/components/dashboard/facility-management.tsx`
+- `src/components/dashboard/housekeeping-management.tsx`
+- `src/components/dashboard/extra-service-management.tsx`
+- `src/components/dashboard/voucher-management.tsx`
+- `src/components/dashboard/complaint-management.tsx`
+- `src/components/dashboard/review-management.tsx`
+- `src/components/public/room-booking-button.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/lib/hotel/validators.ts`
+- `src/lib/hotel/reservation-service.ts`
 - `PROJECT_PROGRESS.md`
 
 ### Dependencies added
-- No new dependencies.
+- None.
 
 ### Validation
-- Stage 5 lint: passed.
-- Stage 5 production build: passed.
-- Prisma schema validation: passed.
-- Temporary staff-authenticated customer creation: passed.
-- Temporary reservation creation: passed.
-- Double-booking overlap test: rejected with HTTP 409.
-- Temporary payment transaction creation: passed.
-- Temporary housekeeping task creation: passed.
-- Temporary test reservation, customer, staff, payment, housekeeping, and audit records: cleaned.
-- Existing seed data was preserved.
+- ESLint: passed.
+- TypeScript check (`tsc --noEmit --incremental false`): passed.
+- `git diff --check`: passed.
+- Production build compiled, but prerendering failed on `/gallery` because runtime data is accessed outside a Suspense boundary.
+- No database-mutating tests were run; role-matrix API tests and manual browser checks remain pending.
 
 ### Blockers
-- Midtrans Snap/webhook and WhatsApp OTP remain intentionally deferred.
-- Report CRUD and voucher/complementary modules remain for later stages.
-- Automated API test suite is not yet persisted in the repository.
+- System settings remain deferred because there is no settings model in the current schema; no schema or migration changes were made.
+- Voucher redemption remains deferred because the current schema does not associate vouchers with reservations.
+- The `/gallery` prerender/build issue is outside this Stage 5 scope and remains unresolved.
+- Midtrans Sandbox credentials/real Sandbox validation and WhatsApp OTP remain pending from their respective stages.
 
 ## Stage 6 - Midtrans Integration
 
@@ -318,7 +331,12 @@
 - Real webhook signature/status verification remains available but is inactive while mock mode is enabled.
 - WhatsApp OTP remains deferred.
 
-## Stage 7 - WhatsApp OTP
+## Stage 7 - WhatsApp OTP (inactive in registration)
+
+### Current status
+- Customer registration no longer displays or calls WhatsApp OTP; the required phone number is stored as ordinary, unverified contact data.
+- OTP API routes, provider code, environment variables, and Prisma model remain in the repository but are dormant in the customer registration flow.
+- No schema, migration, seed, or dependency changes were made for this deactivation.
 
 ### Completed
 - Extended the existing `OtpRequest` model; no duplicate OTP table or authentication system was added.
@@ -327,7 +345,7 @@
 - Added six-digit cryptographically random OTPs, stored only as HMAC-SHA256 hashes.
 - Added five-minute expiry, 60-second resend cooldown, five attempts per OTP, and hourly phone/IP limits.
 - Added transaction locking for issue/verify and one-time OTP consumption within customer registration.
-- Updated customer registration UI to require OTP verification; mock codes appear only in development.
+- Originally required OTP during registration; that requirement and UI have since been removed.
 - Added migration `20261210050000_otp_rate_limits` and applied it to the local database.
 
 ### Files changed
@@ -360,8 +378,7 @@
 - Temporary OTP requests and test customer account were removed; pre-existing seed data was preserved.
 
 ### Blockers
-- Meta WhatsApp Business credentials and an approved OTP template are not configured; no real messages were sent.
-- Production must set `OTP_HASH_SECRET`, `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_OTP_TEMPLATE_NAME`, and `WHATSAPP_API_VERSION` in the deployment environment.
+- Meta WhatsApp Business credentials were not configured and no real messages were sent; credentials are not needed while the feature is inactive.
 - Local MySQL `NOW()` uses a different timezone from application UTC timestamps; expiry test setup must use `UTC_TIMESTAMP()` to avoid a false-positive test.
 
 ## Stage 8 - Testing and Quality Assurance
@@ -374,6 +391,7 @@
 - Verified concurrent reservation creation prevents double booking.
 - Verified mock Midtrans Snap creation, settlement, expire, stale notification, duplicate notification, direct status mutation protection, and reservation synchronization.
 - Verified mock WhatsApp OTP send, wrong/correct code behavior, registration, replay protection, and cross-origin rejection.
+- Updated the Stage 8 QA runner to verify customer registration without OTP; the database-mutating suite was not rerun.
 - Added strict reservation status transitions so invalid transitions such as pending-to-checkout or checked-out-to-cancelled are rejected.
 - Fixed the customer CRUD transaction timeout by calculating the bcrypt password hash before opening the Prisma transaction.
 - Performed responsive browser navigation checks at 390px and 1280px widths across public and authentication pages.
@@ -395,13 +413,243 @@
 - Concurrent double booking test passed.
 - Reservation lifecycle and invalid status transition tests passed.
 - Mock Midtrans settlement and duplicate notification tests passed; stale pending notifications did not downgrade settlement.
-- Mock OTP tests passed, including replay prevention and cross-origin rejection.
+- Earlier mock OTP tests passed, including replay prevention and cross-origin rejection; they are no longer part of the current QA runner.
 - Public/authentication pages returned HTTP 200 and had no horizontal overflow at 390px and 1280px.
 - ESLint passed.
 - Temporary users, customers, rooms, room types, facilities, reservations, payments, housekeeping tasks, audit history, and OTP rows were cleaned after testing.
 - Demo accounts were added to the idempotent seed and verified through the login endpoints.
 
 ### Remaining blockers
-- Real Midtrans Sandbox and WhatsApp Meta credentials remain unavailable; real provider flows cannot be claimed as tested.
+- Real Midtrans Sandbox credentials remain unavailable; the WhatsApp OTP feature is inactive and no longer used during registration.
 - A complete browser role matrix and signed-in dashboard interaction test require seeded staff sessions or browser automation credentials.
 - Production Railway/ Vercel configuration and backup procedures remain external deployment work.
+
+## Stage 1 Follow-up - Customer Booking
+
+### Completed
+- Added a public room-search form for check-in/check-out dates and guest counts.
+- Added server-rendered availability results filtered by stay dates and room capacity.
+- Added customer booking submission using the existing reservation API and service.
+- The API derives the customer record from the authenticated customer session instead of trusting a customer ID from the browser.
+- Added same-origin validation for reservation creation.
+- Added server-side checks for past check-in dates, room availability, and room capacity.
+- Added a customer account call-to-action linking to the existing room search and booking flow.
+- Kept bcrypt, Prisma schema, migrations, seed data, configuration, and dependencies unchanged.
+
+### Files changed
+- `app/page.tsx`
+- `app/rooms/page.tsx`
+- `app/api/hotel/reservations/route.ts`
+- `app/account/page.tsx`
+- `src/components/public/room-card.tsx`
+- `src/components/public/room-search-form.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/components/public/room-booking-button.tsx`
+- `src/lib/hotel/dates.ts`
+- `src/lib/hotel/reservation-service.ts`
+- `src/lib/hotel/validators.ts`
+- `PROJECT_PROGRESS.md`
+
+### Dependencies added
+- None. Existing Next.js, React, Prisma, and Zod dependencies were reused.
+- The installed dependencies were restored from the existing lockfile for validation; package manifests and lockfile were not changed.
+
+### Validation
+- ESLint: passed.
+- TypeScript type-check: passed.
+- Next.js route type generation: passed.
+- `git diff --check`: passed.
+- Database integration and booking QA were not run to avoid touching a database without explicit confirmation.
+
+### Remaining blockers and risks
+- Customer booking and concurrent double-booking still require runtime verification against the confirmed local project database.
+- New reservations remain `PENDING`; pending reservations block availability until cancelled or otherwise transitioned. An expiration policy is not implemented and should be addressed alongside the payment flow in a later approved stage.
+- Midtrans payment UI and customer payment flow remain outside this stage.
+
+### Paket 1 - Core Customer Flow
+- Replaced the date fields' read-only controlled state with interactive state and made check-out start no earlier than the day after check-in.
+- Added responsive mobile navigation and role-aware links for customers and hotel staff.
+- Preserved the selected room search when customers move between login and registration, with redirects restricted to the local `/rooms` path.
+- Expanded `/account` into a customer dashboard with the existing room search form.
+- Reused the existing room availability and reservation API; no customer history, reservation details, or payment flow was added.
+- ESLint passed, TypeScript type-check passed, and `git diff --check` passed.
+- No database integration or browser-console testing was performed.
+
+#### Files changed for Paket 1
+- `app/account/page.tsx`
+- `app/login/page.tsx`
+- `app/register/page.tsx`
+- `app/page.tsx`
+- `app/rooms/page.tsx`
+- `src/components/auth/auth-form.tsx`
+- `src/components/public/site-header.tsx`
+- `src/components/public/room-search-form.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/lib/auth/return-to.ts`
+
+### Paket 2 - Customer Reservation History and Detail
+- Added customer-only reservation history and detail pages backed by the existing reservation API.
+- Added customer-scoped GET endpoints; list/detail queries derive the customer from the authenticated session and return only that customer's reservations.
+- Customer API responses expose only reservation details needed by the customer UI; staff authorization for existing reservation mutations is unchanged.
+- Added loading, empty, retryable error, and not-found/unavailable states, plus navigation from the customer header and account dashboard.
+- No schema, migration, seed, dependency, authentication implementation, bcrypt, payment, or architecture changes.
+
+#### Files changed for Paket 2
+- `app/reservations/page.tsx`
+- `app/reservations/[id]/page.tsx`
+- `app/reservations/loading.tsx`
+- `app/reservations/error.tsx`
+- `app/api/hotel/reservations/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/account/page.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/components/public/site-header.tsx`
+- `src/lib/hotel/customer-reservations.ts`
+
+#### Validation
+- ESLint: passed.
+- TypeScript type-check: passed.
+- `git diff --check`: passed.
+- Database and browser integration tests were not run.
+
+### Paket 3 - Customer UI/UX and Responsiveness
+- Refined homepage, room listing/search, customer account, reservation history, and reservation detail layouts using the Warm Luxury palette and responsive spacing.
+- Improved tablet/mobile navigation, form controls, touch target sizes, keyboard focus visibility, error/empty/loading feedback, and reduced-motion behavior.
+- Removed unverified homepage rating/location/hours and hard-coded room amenity claims; room cards now show database-backed capacity, area, description, and pricing only.
+- Updated booking confirmation copy to reflect the existing reservation status without implying payment support.
+- No backend, authentication, validation, access-control, database, dependency, payment, or architecture changes.
+
+#### Files changed for Paket 3
+- `app/globals.css`
+- `app/page.tsx`
+- `app/rooms/page.tsx`
+- `app/account/page.tsx`
+- `app/reservations/page.tsx`
+- `app/reservations/[id]/page.tsx`
+- `app/reservations/loading.tsx`
+- `app/reservations/error.tsx`
+- `src/components/public/site-header.tsx`
+- `src/components/public/room-search-form.tsx`
+- `src/components/public/room-card.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/components/public/room-booking-button.tsx`
+- `src/components/auth/logout-button.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/components/ui/status-badge.tsx`
+- `PROJECT_PROGRESS.md`
+
+#### Validation
+- ESLint: passed.
+- TypeScript type-check: passed.
+- `git diff --check`: passed.
+- Browser/responsive visual testing was not run; database operations were not performed.
+
+### Tahap 2 - Integrasi Pembayaran Midtrans
+- Added customer payment creation for the authenticated customer's own pending reservation; the amount is read from the database, and repeated requests reuse an active pending payment.
+- Added a server-side Snap service with fixed Sandbox endpoints, Sandbox-key validation, bounded requests, and a validated hosted-checkout redirect.
+- Added customer payment status and instructions to reservation details, including a server-verified status refresh and localized pending/success/failure/expired/refund states.
+- Hardened notifications with schema validation, request-size limits, constant-time signature comparison, server-side Midtrans status verification, amount/order validation, unique idempotency keys, row locking, audit history, and guarded payment/reservation transitions.
+- Production endpoints and mock payments are disabled; no client bundle receives a server key. No database schema, migration, seed, dependency, bcrypt, or architecture changes.
+
+#### Files changed for Tahap 2
+- `.env.example`
+- `app/api/hotel/payments/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/api/midtrans/notification/route.ts`
+- `app/api/midtrans/status/[orderId]/route.ts`
+- `src/components/customer-payment-panel.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/lib/hotel/customer-reservations.ts`
+- `src/lib/hotel/validators.ts`
+- `src/lib/payments/customer-payment.ts`
+- `src/lib/payments/midtrans.ts`
+- `src/lib/payments/payment-service.ts`
+- `src/lib/payments/process-notification.ts`
+- `PROJECT_PROGRESS.md`
+
+#### Validation and remaining work
+- ESLint: passed.
+- TypeScript type-check: passed.
+- `git diff --check`: passed.
+- No local or production database operations, Midtrans Sandbox requests, webhook delivery tests, or browser payment tests were run.
+- Developer must add Sandbox credentials, configure the application base URL and Midtrans notification URL, then run end-to-end Sandbox scenarios before considering production readiness.
+
+### Tahap 3 - CRUD Kamar dan Tipe Kamar Admin
+- Replaced the room inventory placeholder with searchable, filterable room CRUD and added a dedicated room-type management page.
+- Added room-type fields for name, description, capacity, nightly price, area, and existing facilities; customer room cards now display the database-backed facilities.
+- Restricted inventory mutations and the room-type dashboard to ADMIN/MANAGER; STAFF remains read-only. API authorization and Zod validation remain server-side.
+- Prevented room deletion when reservation or housekeeping history exists, and prevented room-type deletion while rooms reference it. Added explicit handling for missing records, duplicate names/numbers, and invalid foreign-key references.
+- Kept the existing Prisma schema, migrations, seeds, authentication, payment integration, and dependency manifest unchanged.
+
+#### Files changed for Tahap 3
+- `app/api/hotel/rooms/route.ts`
+- `app/api/hotel/rooms/[id]/route.ts`
+- `app/api/hotel/room-types/route.ts`
+- `app/api/hotel/room-types/[id]/route.ts`
+- `app/dashboard/rooms/page.tsx`
+- `app/dashboard/room-types/page.tsx`
+- `app/page.tsx`
+- `app/rooms/page.tsx`
+- `src/components/dashboard/room-management.tsx`
+- `src/components/dashboard/room-type-management.tsx`
+- `src/components/dashboard/sidebar.tsx`
+- `src/components/public/room-card.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/lib/hotel/validators.ts`
+- `PROJECT_PROGRESS.md`
+
+#### Validation and remaining work
+- ESLint: passed.
+- TypeScript type-check: passed.
+- `git diff --check`: passed.
+- API authorization checks: STAFF room/room-type PATCH and CUSTOMER room POST returned HTTP 403; unauthenticated room POST returned HTTP 401.
+- Invalid ADMIN room and room-type POST payloads returned HTTP 400 before any database operation.
+- Prisma relations and delete protection were verified by schema/code inspection; no CRUD database mutations or browser UI tests were run.
+- No dependencies were added.
+
+### Paket 4 - Guest checkout
+- Added guest booking with server-side validation, availability/capacity checks, server-calculated pricing, optional extra services, contact-based throttling, and atomic reservation/audit/access-token creation.
+- Kept customer accounts and bcrypt authentication available as an optional booking path; guest profiles do not require a User account.
+- Added reservation-scoped HttpOnly access cookies; only SHA-256 token hashes are persisted. Access remains available through 30 days after checkout.
+- Connected guest reservation detail and Midtrans Sandbox payment/status flows; authorization remains server-side and payment amounts come from the reservation.
+- Added a Prisma schema change and migration to make Customer accounts optional, store guest contact email, allow repeated guest phone numbers, and persist guest reservation access.
+
+#### Files changed for Paket 4
+- `prisma/schema.prisma`
+- `prisma/migrations/20261216222200_guest_checkout/migration.sql`
+- `src/lib/hotel/validators.ts`
+- `src/lib/hotel/reservation-service.ts`
+- `src/lib/hotel/guest-reservation-access.ts`
+- `src/lib/hotel/customer-reservations.ts`
+- `src/lib/payments/customer-payment.ts`
+- `app/api/hotel/reservations/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/api/hotel/payments/route.ts`
+- `app/api/midtrans/status/[orderId]/route.ts`
+- `app/api/auth/customer/register/route.ts`
+- `app/api/hotel/customers/route.ts`
+- `app/api/hotel/customers/[id]/route.ts`
+- `app/dashboard/customers/page.tsx`
+- `src/components/dashboard/customer-management.tsx`
+- `src/components/public/room-booking-button.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/components/customer-reservations.tsx`
+- `app/rooms/page.tsx`
+- `app/reservations/[id]/page.tsx`
+- `PROJECT_PROGRESS.md`
+
+#### Dependencies and validation
+- Dependencies added: none.
+- ESLint: passed.
+- TypeScript type-check: passed.
+- Prisma schema validation: passed.
+- `git diff --check`: passed.
+- Prisma Client generation: passed after restarting the local Next.js development server that held the query-engine DLL.
+- Guest booking API integration test: passed; reservation creation, scoped HttpOnly cookie, authorized detail access, and safe rejection when Sandbox credentials are missing were verified.
+- The temporary test reservation and guest profile were cleaned up. No payment or external Midtrans request was created.
+- Migration `20261216222200_guest_checkout` was applied to the verified local `uprak_hotel` database; migration status is up to date.
+- Public `/rooms` page returned HTTP 200. Full browser UI and real Midtrans Sandbox checkout were not tested.
+
+#### Remaining work
+- Real Midtrans Sandbox credentials remain required for an actual hosted payment test.
+- Run a full browser checkout and payment-status test after Sandbox credentials are configured.

@@ -20,7 +20,6 @@ const fixture = {
   reservations: [],
   payments: [],
   housekeeping: [],
-  otpPhones: [],
 };
 
 function check(name, passed, detail = "") {
@@ -366,37 +365,16 @@ async function runTests() {
   }), 200);
   check("Housekeeping marks room available", (await prisma.room.findUnique({ where: { id: roomB.id } })).status === "AVAILABLE");
 
-  const otpPhone = `0815${tag}88`;
-  fixture.otpPhones.push(`62${otpPhone.slice(1)}`);
-  const otpHeaders = { "x-real-ip": `198.51.100.${(Number(tag.slice(-2)) % 200) + 1}` };
-  const otpSend = await call("/api/auth/otp/send", { method: "POST", body: { phone: otpPhone }, headers: otpHeaders });
-  expectStatus("Mock OTP send", otpSend, 200);
-  const otpCode = otpSend.data?.developmentCode;
-  check("Development mock OTP is six digits", otpSend.data?.provider === "mock" && /^\d{6}$/.test(otpCode ?? ""));
-  expectStatus("Wrong OTP rejected", await call("/api/auth/otp/verify", {
-    method: "POST", body: { phone: otpPhone, code: otpCode === "111111" ? "222222" : "111111" }, headers: otpHeaders,
-  }), 400);
-  expectStatus("Correct OTP verified", await call("/api/auth/otp/verify", {
-    method: "POST", body: { phone: otpPhone, code: otpCode }, headers: otpHeaders,
-  }), 200);
+  const registrationPhone = `0815${tag}88`;
   const registered = await call("/api/auth/customer/register", {
     method: "POST",
-    body: { name: `OTP QA ${tag}`, email: `stage8-${tag}-otp@local.test`, phone: otpPhone, password },
+    body: { name: `Customer QA ${tag}`, email: `stage8-${tag}-customer@local.test`, phone: registrationPhone, password },
   });
-  expectStatus("Verified OTP registration", registered, 201);
-  const otpUser = await prisma.user.findUnique({ where: { email: `stage8-${tag}-otp@local.test` } });
-  if (otpUser) fixture.users.push(otpUser.id);
-  const otpCustomer = otpUser ? await prisma.customer.findUnique({ where: { userId: otpUser.id } }) : null;
-  if (otpCustomer) fixture.customers.push(otpCustomer.id);
-  expectStatus("Consumed OTP replay rejected", await call("/api/auth/otp/verify", {
-    method: "POST", body: { phone: otpPhone, code: otpCode }, headers: otpHeaders,
-  }), 400);
-  expectStatus("Cross-origin OTP send rejected", await call("/api/auth/otp/send", {
-    method: "POST",
-    body: { phone: `0816${tag}88` },
-    origin: false,
-    headers: { origin: "https://attacker.invalid" },
-  }), 403);
+  expectStatus("Customer registration without OTP", registered, 201);
+  const registeredUser = await prisma.user.findUnique({ where: { email: `stage8-${tag}-customer@local.test` } });
+  if (registeredUser) fixture.users.push(registeredUser.id);
+  const registeredCustomer = registeredUser ? await prisma.customer.findUnique({ where: { userId: registeredUser.id } }) : null;
+  if (registeredCustomer) fixture.customers.push(registeredCustomer.id);
 
   const logout = await call("/api/auth/logout", { method: "POST", cookie: sessions.ADMIN });
   expectStatus("Logout", logout, 200);
@@ -416,7 +394,6 @@ async function cleanFixtures() {
   await prisma.payment.deleteMany({ where: { id: { in: fixture.payments } } });
   await prisma.reservation.deleteMany({ where: { id: { in: fixture.reservations } } });
   await prisma.customer.deleteMany({ where: { id: { in: fixture.customers } } });
-  await prisma.otpRequest.deleteMany({ where: { phone: { in: fixture.otpPhones } } });
   await prisma.user.deleteMany({ where: { id: { in: fixture.users } } });
   await prisma.room.deleteMany({ where: { id: { in: fixture.rooms } } });
   await prisma.roomType.deleteMany({ where: { id: { in: fixture.roomTypes } } });
