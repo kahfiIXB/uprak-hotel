@@ -2,77 +2,24 @@
 
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
+import { getSafeCustomerReturnTo } from "@/src/lib/auth/return-to";
 
 type AuthFormProps = {
   endpoint: "/api/auth/login" | "/api/auth/customer/login" | "/api/auth/customer/register";
   mode: "staff-login" | "customer-login" | "customer-register";
 };
 
+function getPostAuthDestination(defaultDestination: string, mode: AuthFormProps["mode"]) {
+  if (mode === "staff-login") return defaultDestination;
+
+  const requestedDestination = new URLSearchParams(window.location.search).get("returnTo");
+  return getSafeCustomerReturnTo(requestedDestination) ?? defaultDestination;
+}
+
 export function AuthForm({ endpoint, mode }: AuthFormProps) {
   const router = useRouter();
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [phone, setPhone] = useState("");
-  const [otpCode, setOtpCode] = useState("");
-  const [verifiedPhone, setVerifiedPhone] = useState("");
-  const [otpMessage, setOtpMessage] = useState("");
-  const [otpLoading, setOtpLoading] = useState(false);
-
-  function normalizedPhone(value: string) {
-    const digits = value.replace(/\D/g, "");
-    return digits.startsWith("0") ? `62${digits.slice(1)}` : digits.startsWith("8") ? `62${digits}` : digits;
-  }
-
-  async function sendOtp() {
-    setError("");
-    setOtpMessage("");
-    setOtpLoading(true);
-    try {
-      const response = await fetch("/api/auth/otp/send", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data.error ?? "OTP gagal dikirim");
-        return;
-      }
-      if (data.developmentCode) setOtpCode(data.developmentCode);
-      setOtpMessage(
-        data.developmentCode
-          ? `Kode uji lokal: ${data.developmentCode}`
-          : `Kode dikirim melalui WhatsApp. Berlaku ${Math.ceil(data.expiresIn / 60)} menit.`,
-      );
-    } catch {
-      setError("Tidak dapat menghubungi server OTP");
-    } finally {
-      setOtpLoading(false);
-    }
-  }
-
-  async function verifyOtp() {
-    setError("");
-    setOtpLoading(true);
-    try {
-      const response = await fetch("/api/auth/otp/verify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ phone, code: otpCode }),
-      });
-      const data = await response.json();
-      if (!response.ok) {
-        setError(data.error ?? "Verifikasi OTP gagal");
-        return;
-      }
-      setVerifiedPhone(data.phone);
-      setOtpMessage("Nomor WhatsApp berhasil diverifikasi.");
-    } catch {
-      setError("Tidak dapat menghubungi server OTP");
-    } finally {
-      setOtpLoading(false);
-    }
-  }
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -93,7 +40,7 @@ export function AuthForm({ endpoint, mode }: AuthFormProps) {
         setError(data.error ?? "Autentikasi gagal");
         return;
       }
-      router.replace(data.redirectTo);
+      router.replace(getPostAuthDestination(data.redirectTo, mode));
       router.refresh();
     } catch {
       setError("Tidak dapat menghubungi server");
@@ -116,45 +63,15 @@ export function AuthForm({ endpoint, mode }: AuthFormProps) {
       </label>
       {mode === "customer-register" && (
         <label className="block">
-          <span className="mb-2 block text-sm font-semibold">Nomor WhatsApp</span>
+          <span className="mb-2 block text-sm font-semibold">Nomor telepon</span>
           <input
             name="phone"
+            type="tel"
             required
             placeholder="08xxxxxxxxxx"
             autoComplete="tel"
-            value={phone}
-            onChange={(event) => {
-              const nextPhone = event.target.value;
-              if (normalizedPhone(nextPhone) !== normalizedPhone(phone)) {
-                setVerifiedPhone("");
-                setOtpMessage("");
-              }
-              setPhone(nextPhone);
-            }}
             className="h-11 w-full rounded-md border border-[#D8CEBF] bg-white px-3 outline-none focus:border-gold"
           />
-          <div className="mt-2 flex gap-2">
-            <input
-              aria-label="Kode OTP WhatsApp"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              maxLength={6}
-              value={otpCode}
-              onChange={(event) => setOtpCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
-              placeholder="6 digit OTP"
-              className="h-10 min-w-0 flex-1 rounded-md border border-[#D8CEBF] bg-white px-3 text-sm outline-none focus:border-gold"
-            />
-            <button type="button" onClick={sendOtp} disabled={otpLoading || phone.length < 8} className="rounded-md border border-[#D8CEBF] px-3 text-xs font-semibold disabled:opacity-50">
-              {otpLoading ? "Tunggu..." : "Kirim OTP"}
-            </button>
-            <button type="button" onClick={verifyOtp} disabled={otpLoading || otpCode.length !== 6} className="rounded-md bg-champagne px-3 text-xs font-semibold disabled:opacity-50">
-              Verifikasi
-            </button>
-          </div>
-          {otpMessage && <p role="status" className="mt-2 text-xs font-medium text-forest">{otpMessage}</p>}
-          {verifiedPhone === normalizedPhone(phone) && (
-            <input type="hidden" name="phoneVerified" value="true" />
-          )}
         </label>
       )}
       <label className="block">
@@ -168,7 +85,7 @@ export function AuthForm({ endpoint, mode }: AuthFormProps) {
       )}
       <button
         type="submit"
-        disabled={loading || (mode === "customer-register" && verifiedPhone !== normalizedPhone(phone))}
+        disabled={loading}
         className="h-11 w-full rounded-md bg-forest text-sm font-semibold text-white disabled:opacity-50"
       >
         {loading ? "Memproses..." : mode === "customer-register" ? "Daftar" : "Masuk"}

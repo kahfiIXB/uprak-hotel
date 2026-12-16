@@ -16,12 +16,20 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
   const parsed = roomCreateSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid" }, { status: 400 });
+  const roomType = await prisma.roomType.findUnique({
+    where: { id: parsed.data.roomTypeId },
+    select: { id: true },
+  });
+  if (!roomType) return Response.json({ error: "Tipe kamar tidak ditemukan" }, { status: 400 });
   try {
     const room = await prisma.room.create({ data: parsed.data, include: { roomType: true } });
     return Response.json(room, { status: 201 });
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "P2002") {
       return Response.json({ error: "Nomor kamar sudah digunakan" }, { status: 409 });
+    }
+    if (error && typeof error === "object" && "code" in error && error.code === "P2003") {
+      return Response.json({ error: "Tipe kamar tidak ditemukan" }, { status: 400 });
     }
     throw error;
   }

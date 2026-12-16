@@ -87,10 +87,11 @@ model User {
 
 model Customer {
   id           String        @id @default(cuid())
-  userId       String        @unique
-  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId       String?       @unique
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email        String?
   fullName     String
-  phone        String        @unique
+  phone        String
   identityType String?
   identityNo   String?
   address      String?       @db.Text
@@ -101,6 +102,7 @@ model Customer {
   updatedAt    DateTime      @updatedAt
 
   @@index([phone])
+  @@index([email])
 }
 
 model RoomType {
@@ -154,6 +156,7 @@ model Reservation {
   code           String                    @unique
   customerId     String
   customer       Customer                  @relation(fields: [customerId], references: [id])
+  guestAccess    GuestReservationAccess?
   roomId         String?
   room           Room?                     @relation(fields: [roomId], references: [id])
   status         ReservationStatus         @default(PENDING)
@@ -174,6 +177,16 @@ model Reservation {
 
   @@index([roomId, checkIn, checkOut, status])
   @@index([customerId, status])
+}
+
+model GuestReservationAccess {
+  reservationId String      @id
+  reservation   Reservation @relation(fields: [reservationId], references: [id], onDelete: Cascade)
+  tokenHash     String      @unique
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+
+  @@index([expiresAt])
 }
 
 model Payment {
