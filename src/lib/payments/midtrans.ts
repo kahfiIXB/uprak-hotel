@@ -1,14 +1,45 @@
-import { createHash } from "node:crypto";
+import { createHash, timingSafeEqual } from "node:crypto";
+import { z } from "zod";
 
-export type MidtransNotification = {
-  order_id: string;
-  status_code: string;
-  gross_amount: string;
-  signature_key: string;
-  transaction_id?: string;
-  transaction_status: string;
-  fraud_status?: string;
-  payment_type?: string;
+const transactionStatuses = [
+  "pending",
+  "authorize",
+  "capture",
+  "settlement",
+  "deny",
+  "cancel",
+  "expire",
+  "refund",
+  "partial_refund",
+  "failure",
+] as const;
+
+const fraudStatuses = ["accept", "deny", "challenge"] as const;
+
+export const midtransNotificationSchema = z.object({
+  order_id: z.string().min(1).max(50),
+  status_code: z.string().regex(/^\d{3}$/),
+  gross_amount: z.string().regex(/^\d{1,10}(?:\.\d{1,2})?$/),
+  signature_key: z.string().regex(/^[a-f0-9]{128}$/i),
+  transaction_id: z.string().max(100).optional(),
+  transaction_status: z.enum(transactionStatuses),
+  fraud_status: z.enum(fraudStatuses).optional(),
+  payment_type: z.string().max(50).optional(),
+});
+
+export const midtransStatusResponseSchema = midtransNotificationSchema
+  .omit({ signature_key: true })
+  .extend({ signature_key: z.string().optional() });
+
+const snapResponseSchema = z.object({
+  token: z.string().min(1),
+  redirect_url: z.string().url(),
+});
+
+export type MidtransNotification = z.infer<typeof midtransNotificationSchema>;
+export type MidtransStatusResponse = z.infer<typeof midtransStatusResponseSchema>;
+export type MidtransPaymentUpdate = Omit<MidtransNotification, "signature_key"> & {
+  signature_key?: string;
 };
 
 export type InternalPaymentStatus =
@@ -21,25 +52,46 @@ export type InternalPaymentStatus =
   | "REFUND"
   | "FAILED";
 
-export function verifyMidtransSignature(notification: MidtransNotification) {
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
-  if ((!serverKey || process.env.MIDTRANS_MOCK_MODE === "true") &&
-      notification.signature_key === "mock_signature") {
-    return true;
+const MIDTRANS_API_BASE_URL = "https://api.sandbox.midtrans.com";
+const MIDTRANS_SNAP_BASE_URL = "https://app.sandbox.midtrans.com";
+
+export function getMidtransSandboxServerKey() {
+  if (process.env.MIDTRANS_IS_PRODUCTION === "true") {
+    throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
   }
-  if (!serverKey) return false;
-  const digest = createHash("sha512")
-    .update(
-      `${notification.order_id}${notification.status_code}${notification.gross_amount}${serverKey}`,
-    )
-    .digest("hex");
-  return digest === notification.signature_key;
+  if (process.env.MIDTRANS_MOCK_MODE === "true") {
+    throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
+  }
+
+  const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
+  if (!serverKey) throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
+  if (!serverKey.startsWith("SB-Mid-server-")) {
+    throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
+  }
+  return serverKey;
 }
 
-export function mapMidtransStatus(notification: MidtransNotification): InternalPaymentStatus {
+export function verifyMidtransSignature(notification: MidtransNotification) {
+  let serverKey: string;
+  try {
+    serverKey = getMidtransSandboxServerKey();
+  } catch {
+    return false;
+  }
+
+  const expected = createHash("sha512")
+    .update(`${notification.order_id}${notification.status_code}${notification.gross_amount}${serverKey}`)
+    .digest();
+  const received = Buffer.from(notification.signature_key, "hex");
+  return received.length === expected.length && timingSafeEqual(received, expected);
+}
+
+export function mapMidtransStatus(notification: MidtransPaymentUpdate): InternalPaymentStatus {
   switch (notification.transaction_status) {
     case "capture":
-      return notification.fraud_status === "deny" ? "DENY" : "CAPTURE";
+      if (notification.fraud_status === "deny") return "DENY";
+      if (notification.fraud_status === "challenge") return "PENDING";
+      return "CAPTURE";
     case "settlement":
       return "SETTLEMENT";
     case "deny":
@@ -49,32 +101,34 @@ export function mapMidtransStatus(notification: MidtransNotification): InternalP
     case "expire":
       return "EXPIRE";
     case "refund":
+    case "partial_refund":
       return "REFUND";
     case "pending":
+    case "authorize":
       return "PENDING";
-    default:
+    case "failure":
       return "FAILED";
+    default: {
+      const unexpected: never = notification.transaction_status;
+      throw new Error(`Status transaksi Midtrans tidak didukung: ${unexpected}`);
+    }
   }
 }
 
-export function midtransNotificationKey(notification: MidtransNotification) {
-  return [
-    notification.order_id,
-    notification.transaction_status,
-    notification.status_code,
-    notification.gross_amount,
-    notification.fraud_status ?? "",
-  ].join(":");
+export function midtransNotificationKey(notification: MidtransPaymentUpdate) {
+  return createHash("sha256")
+    .update([
+      notification.order_id,
+      notification.transaction_status,
+      notification.status_code,
+      notification.gross_amount,
+      notification.fraud_status ?? "",
+    ].join("\0"))
+    .digest("hex");
 }
 
-function midtransBaseUrl() {
-  return process.env.MIDTRANS_IS_PRODUCTION === "true"
-    ? "https://api.midtrans.com"
-    : "https://api.sandbox.midtrans.com";
-}
-
-export function isMidtransMockMode() {
-  return !process.env.MIDTRANS_SERVER_KEY || process.env.MIDTRANS_MOCK_MODE === "true";
+export function midtransSnapRedirectUrl(snapToken: string) {
+  return `${MIDTRANS_SNAP_BASE_URL}/snap/v2/vtweb/${encodeURIComponent(snapToken)}`;
 }
 
 export async function createMidtransSnap(params: {
@@ -83,18 +137,13 @@ export async function createMidtransSnap(params: {
   customerName: string;
   customerEmail: string;
   customerPhone?: string;
+  finishUrl?: string;
 }) {
-  if (isMidtransMockMode()) {
-    return {
-      mock: true,
-      snapToken: `mock_snap_${params.orderId}`,
-      redirectUrl: null,
-    };
-  }
-
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
-  const response = await fetch(`${midtransBaseUrl()}/snap/v1/transactions`, {
+  const serverKey = getMidtransSandboxServerKey();
+  const response = await fetch(`${MIDTRANS_API_BASE_URL}/snap/v1/transactions`, {
     method: "POST",
+    cache: "no-store",
+    signal: AbortSignal.timeout(8000),
     headers: {
       Accept: "application/json",
       "Content-Type": "application/json",
@@ -108,27 +157,40 @@ export async function createMidtransSnap(params: {
       customer_details: {
         first_name: params.customerName,
         email: params.customerEmail,
-        phone: params.customerPhone,
+        ...(params.customerPhone ? { phone: params.customerPhone } : {}),
       },
+      ...(params.finishUrl ? { callbacks: { finish: params.finishUrl } } : {}),
     }),
   });
 
   if (!response.ok) {
-    throw new Error(`Midtrans Snap gagal dibuat: ${response.status}`);
+    throw new Error(`Midtrans Sandbox menolak pembuatan pembayaran (HTTP ${response.status}).`);
   }
-  const result = (await response.json()) as { token: string; redirect_url: string };
-  return { mock: false, snapToken: result.token, redirectUrl: result.redirect_url };
+  const parsed = snapResponseSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) throw new Error("Respons pembuatan pembayaran Midtrans tidak valid.");
+
+  const redirectUrl = new URL(parsed.data.redirect_url);
+  if (redirectUrl.protocol !== "https:" || redirectUrl.hostname !== "app.sandbox.midtrans.com") {
+    throw new Error("URL pembayaran Midtrans Sandbox tidak valid.");
+  }
+  return { snapToken: parsed.data.token, redirectUrl: redirectUrl.toString() };
 }
 
 export async function fetchMidtransStatus(orderId: string) {
-  const serverKey = process.env.MIDTRANS_SERVER_KEY;
-  if (!serverKey) throw new Error("MIDTRANS_SERVER_KEY belum dikonfigurasi");
-  const response = await fetch(`${midtransBaseUrl()}/v2/${encodeURIComponent(orderId)}/status`, {
-    headers: {
-      Accept: "application/json",
-      Authorization: `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`,
+  const serverKey = getMidtransSandboxServerKey();
+  const response = await fetch(
+    `${MIDTRANS_API_BASE_URL}/v2/${encodeURIComponent(orderId)}/status`,
+    {
+      cache: "no-store",
+      signal: AbortSignal.timeout(8000),
+      headers: {
+        Accept: "application/json",
+        Authorization: `Basic ${Buffer.from(`${serverKey}:`).toString("base64")}`,
+      },
     },
-  });
-  if (!response.ok) throw new Error(`Midtrans status tidak tersedia: ${response.status}`);
-  return (await response.json()) as MidtransNotification;
+  );
+  if (!response.ok) throw new Error(`Status Midtrans Sandbox tidak tersedia (HTTP ${response.status}).`);
+  const parsed = midtransStatusResponseSchema.safeParse(await response.json().catch(() => null));
+  if (!parsed.success) throw new Error("Respons status Midtrans tidak valid.");
+  return parsed.data;
 }

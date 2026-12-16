@@ -1,33 +1,22 @@
-import { z } from "zod";
+import { Prisma } from "@prisma/client";
 import {
   fetchMidtransStatus,
-  isMidtransMockMode,
+  getMidtransSandboxServerKey,
+  midtransNotificationSchema,
   verifyMidtransSignature,
-  type MidtransNotification,
 } from "@/src/lib/payments/midtrans";
-import { processMidtransNotification } from "@/src/lib/payments/process-notification";
-
-const notificationSchema = z.object({
-  order_id: z.string().min(1),
-  status_code: z.string().min(1),
-  gross_amount: z.string().regex(/^\d+(?:\.\d{1,2})?$/),
-  signature_key: z.string().min(1),
-  transaction_id: z.string().optional(),
-  transaction_status: z.enum([
-    "pending",
-    "capture",
-    "settlement",
-    "deny",
-    "cancel",
-    "expire",
-    "refund",
-  ]),
-  fraud_status: z.enum(["accept", "deny", "challenge"]).optional(),
-  payment_type: z.string().optional(),
-});
+import {
+  PaymentNotificationError,
+  processMidtransNotification,
+} from "@/src/lib/payments/process-notification";
 
 export async function POST(request: Request) {
+  const contentLength = Number(request.headers.get("content-length") ?? 0);
+  if (Number.isFinite(contentLength) && contentLength > 16384) {
+    return Response.json({ error: "Notifikasi terlalu besar" }, { status: 413 });
+  }
   const raw = await request.text();
+  if (raw.length > 16384) return Response.json({ error: "Notifikasi terlalu besar" }, { status: 413 });
   let body: unknown;
   try {
     body = JSON.parse(raw);
@@ -35,40 +24,45 @@ export async function POST(request: Request) {
     return Response.json({ error: "JSON tidak valid" }, { status: 400 });
   }
 
-  const parsed = notificationSchema.safeParse(body);
+  const parsed = midtransNotificationSchema.safeParse(body);
   if (!parsed.success) {
     return Response.json({ error: "Notifikasi tidak valid" }, { status: 400 });
   }
 
-  const notification = parsed.data as MidtransNotification;
-  if (!isMidtransMockMode()) {
-    if (!verifyMidtransSignature(notification)) {
-      return Response.json({ error: "Signature tidak valid" }, { status: 403 });
-    }
-    try {
-      const verified = await fetchMidtransStatus(notification.order_id);
-      if (
-        verified.order_id !== notification.order_id ||
-        verified.status_code !== notification.status_code ||
-        verified.gross_amount !== notification.gross_amount ||
-        verified.transaction_status !== notification.transaction_status
-      ) {
-        return Response.json({ error: "Status Midtrans tidak konsisten" }, { status: 409 });
-      }
-      notification.transaction_id = verified.transaction_id ?? notification.transaction_id;
-      notification.payment_type = verified.payment_type ?? notification.payment_type;
-      notification.fraud_status = verified.fraud_status ?? notification.fraud_status;
-    } catch (error) {
-      return Response.json({ error: error instanceof Error ? error.message : "Verifikasi status gagal" }, { status: 502 });
-    }
-  } else if (!verifyMidtransSignature(notification)) {
-    return Response.json({ error: "Signature mock tidak valid" }, { status: 403 });
+  try {
+    getMidtransSandboxServerKey();
+  } catch (error) {
+    console.error("Midtrans Sandbox webhook is not configured", error);
+    return Response.json({ error: "Konfigurasi Midtrans Sandbox belum siap" }, { status: 503 });
+  }
+
+  const notification = parsed.data;
+  if (!verifyMidtransSignature(notification)) {
+    return Response.json({ error: "Signature tidak valid" }, { status: 403 });
+  }
+
+  let verified: Awaited<ReturnType<typeof fetchMidtransStatus>>;
+  try {
+    verified = await fetchMidtransStatus(notification.order_id);
+  } catch (error) {
+    console.error("Midtrans webhook status verification failed", error);
+    return Response.json({ error: "Verifikasi status Midtrans gagal; notifikasi dapat dicoba kembali" }, { status: 503 });
+  }
+  if (
+    verified.order_id !== notification.order_id ||
+    !new Prisma.Decimal(verified.gross_amount).equals(new Prisma.Decimal(notification.gross_amount))
+  ) {
+    return Response.json({ error: "Order atau nominal Midtrans tidak konsisten" }, { status: 409 });
   }
 
   try {
-    const result = await processMidtransNotification(notification, "WEBHOOK");
+    const result = await processMidtransNotification(verified, "WEBHOOK");
     return Response.json({ success: true, ...result });
   } catch (error) {
-    return Response.json({ error: error instanceof Error ? error.message : "Pemrosesan gagal" }, { status: 409 });
+    if (error instanceof PaymentNotificationError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
+    console.error("Midtrans webhook processing failed", error);
+    return Response.json({ error: "Notifikasi belum dapat diproses" }, { status: 500 });
   }
 }

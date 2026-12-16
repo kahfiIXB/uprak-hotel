@@ -8,8 +8,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "UPRAK HOTEL",
-  description: "Boutique hotel reservation and hotel operations platform",
+  title: "VELORA | Modern Boutique Hotel",
+  description: "Temukan kamar, kelola reservasi, dan rencanakan masa inap Anda bersama VELORA.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

@@ -19,6 +19,6 @@ export const customerRegistrationSchema = z.object({
   phone: z
     .string()
     .trim()
-    .regex(/^(?:\+62|62|0)8[0-9]{8,11}$/, "Nomor WhatsApp tidak valid"),
+    .regex(/^(?:\+62|62|0)8[0-9]{8,11}$/, "Nomor telepon tidak valid"),
   password: passwordSchema,
 });

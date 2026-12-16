@@ -7,20 +7,30 @@ import {
 import {
   mapMidtransStatus,
   midtransNotificationKey,
-  type MidtransNotification,
+  type MidtransPaymentUpdate,
 } from "./midtrans";
 
+export class PaymentNotificationError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message);
+    this.name = "PaymentNotificationError";
+  }
+}
+
 export async function processMidtransNotification(
-  notification: MidtransNotification,
+  notification: MidtransPaymentUpdate,
   source: "WEBHOOK" | "STATUS_CHECK",
 ) {
   const payment = await prisma.payment.findUnique({
     where: { orderId: notification.order_id },
   });
-  if (!payment) throw new Error("Pembayaran tidak ditemukan");
+  if (!payment || payment.provider !== "MIDTRANS") {
+    throw new PaymentNotificationError("Pembayaran tidak ditemukan", 404);
+  }
 
-  if (payment.grossAmount.toString() !== notification.gross_amount) {
-    throw new Error("Nominal Midtrans tidak sesuai reservasi");
+  const notifiedAmount = new Prisma.Decimal(notification.gross_amount);
+  if (!payment.grossAmount.equals(notifiedAmount)) {
+    throw new PaymentNotificationError("Nominal Midtrans tidak sesuai pembayaran", 409);
   }
 
   const nextStatus = mapMidtransStatus(notification);
@@ -28,13 +38,26 @@ export async function processMidtransNotification(
 
   try {
     return await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM Payment WHERE id = ${payment.id} FOR UPDATE`);
       const before = await tx.payment.findUnique({
         where: { id: payment.id },
       });
-      if (!before) throw new Error("Pembayaran tidak ditemukan");
+      if (!before) throw new PaymentNotificationError("Pembayaran tidak ditemukan", 404);
 
-      if (!isPaymentTransitionAllowed(before.status, nextStatus)) {
+      if (
+        before.status === nextStatus ||
+        !isPaymentTransitionAllowed(before.status, nextStatus)
+      ) {
         return { duplicate: true, status: before.status };
+      }
+
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM Reservation WHERE id = ${payment.reservationId} FOR UPDATE`);
+      const reservationBefore = await tx.reservation.findUnique({
+        where: { id: payment.reservationId },
+        select: { status: true },
+      });
+      if (!reservationBefore) {
+        throw new PaymentNotificationError("Reservasi pembayaran tidak ditemukan", 404);
       }
 
       await tx.paymentStatusHistory.create({
@@ -54,19 +77,29 @@ export async function processMidtransNotification(
           status: nextStatus,
           providerTxnId: notification.transaction_id ?? before.providerTxnId,
           paymentType: notification.payment_type ?? before.paymentType,
-          signatureKey: notification.signature_key,
+          signatureKey: notification.signature_key ?? before.signatureKey,
           rawNotification: JSON.stringify(notification),
           paidAt: paid ? before.paidAt ?? new Date() : before.paidAt,
         },
       });
 
-      const reservationStatus = reservationStatusFromPayment(nextStatus);
-      if (reservationStatus) {
+      const nextReservationStatus = reservationStatusFromPayment(nextStatus);
+      if (nextReservationStatus && reservationBefore.status === "PENDING") {
         await tx.reservation.update({
           where: { id: payment.reservationId },
           data: {
-            status: reservationStatus,
-            ...(reservationStatus === "CANCELLED" ? { cancelledAt: new Date() } : {}),
+            status: nextReservationStatus,
+            ...(nextReservationStatus === "CANCELLED" ? { cancelledAt: new Date() } : {}),
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            reservationId: payment.reservationId,
+            action: "PAYMENT_RESERVATION_STATUS_UPDATE",
+            entityType: "Reservation",
+            entityId: payment.reservationId,
+            before: JSON.stringify({ status: reservationBefore.status }),
+            after: JSON.stringify({ status: nextReservationStatus }),
           },
         });
       }
@@ -78,7 +111,7 @@ export async function processMidtransNotification(
           entityType: "Payment",
           entityId: payment.id,
           before: JSON.stringify({ status: before.status }),
-          after: JSON.stringify({ status: nextStatus }),
+          after: JSON.stringify({ status: nextStatus, source }),
         },
       });
 
@@ -86,7 +119,8 @@ export async function processMidtransNotification(
     }, { isolationLevel: "Serializable", timeout: 10000 });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-      return { duplicate: true, status: payment.status };
+      const current = await prisma.payment.findUnique({ where: { id: payment.id }, select: { status: true } });
+      return { duplicate: true, status: current?.status ?? payment.status };
     }
     throw error;
   }

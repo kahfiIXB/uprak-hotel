@@ -1,28 +1,69 @@
-import { Users, Wifi, Coffee } from "lucide-react";
+import Link from "next/link";
+import { BedDouble, Ruler, Users, ArrowUpRight } from "lucide-react";
 
 type RoomCardProps = {
   name: string;
   price: string;
-  description: string;
+  description: string | null;
+  capacity: number;
+  sizeSqm: number | null;
+  facilities: string[];
   color: string;
 };
 
-export function RoomCard({ name, price, description, color }: RoomCardProps) {
+export function RoomCard({ name, price, description, capacity, sizeSqm, facilities, color }: RoomCardProps) {
   return (
-    <article className="overflow-hidden rounded-xl border border-[#E3DACD] bg-white">
-      <div className={`h-44 ${color}`} />
-      <div className="p-5">
+    <article className="group rounded-2xl border border-[#E3DACD] bg-white shadow-[0_12px_32px_rgba(51,44,37,0.06)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(51,44,37,0.11)] motion-reduce:transform-none motion-reduce:transition-none">
+      <div aria-hidden="true" className={`relative grid h-44 place-items-center overflow-hidden rounded-t-2xl ${color}`}>
+        <div className="absolute -right-10 -top-14 h-48 w-48 rounded-full border border-white/40" />
+        <div className="absolute -bottom-24 -left-10 h-48 w-48 rounded-full border border-white/40" />
+        <span className="relative grid h-16 w-16 place-items-center rounded-2xl border border-white/50 bg-white/30 text-forest shadow-sm backdrop-blur-sm">
+          <BedDouble size={30} strokeWidth={1.5} />
+        </span>
+        <span className="absolute bottom-4 left-5 text-xs font-semibold uppercase tracking-[0.18em] text-espresso/75">
+          Kamar & suite
+        </span>
+      </div>
+      <div className="p-5 sm:p-6">
         <div className="flex items-start justify-between gap-3">
-          <div><h3 className="text-lg font-semibold">{name}</h3><p className="mt-2 text-sm leading-6 text-taupe">{description}</p></div>
+          <div className="min-w-0">
+            <h3 className="text-lg font-semibold text-espresso">{name}</h3>
+            {description && <p className="mt-2 line-clamp-3 text-sm leading-6 text-taupe">{description}</p>}
+          </div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-3 text-xs text-taupe">
-          <span className="flex items-center gap-1"><Users size={14} />2–3 tamu</span>
-          <span className="flex items-center gap-1"><Wifi size={14} />Wi-Fi</span>
-          <span className="flex items-center gap-1"><Coffee size={14} />Sarapan</span>
+        <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t border-[#EEE8DE] pt-4 text-sm text-taupe">
+          <span className="inline-flex items-center gap-2">
+            <Users size={16} aria-hidden="true" className="text-forest" />
+            Maks. {capacity} tamu
+          </span>
+          {sizeSqm !== null && (
+            <span className="inline-flex items-center gap-2">
+              <Ruler size={16} aria-hidden="true" className="text-forest" />
+              {sizeSqm} m²
+            </span>
+          )}
         </div>
-        <div className="mt-5 flex items-end justify-between">
-          <div><p className="text-xs text-taupe">mulai dari</p><p className="font-semibold">{price}</p></div>
-          <a href="/register" className="h-10 rounded-md bg-forest px-4 py-2.5 text-sm font-semibold text-white">Lihat kamar</a>
+        {facilities.length > 0 && (
+          <ul aria-label="Fasilitas kamar" className="mt-3 flex flex-wrap gap-2">
+            {facilities.map((facility) => (
+              <li key={facility} className="list-none rounded-full bg-[#E7F0EB] px-2.5 py-1 text-xs font-medium text-forest">
+                {facility}
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-xs font-medium text-taupe">Harga per malam</p>
+            <p className="mt-1 font-semibold text-espresso">{price}</p>
+          </div>
+          <Link
+            href="/rooms#room-search"
+            className="inline-flex min-h-11 items-center gap-2 rounded-md bg-forest px-4 text-sm font-semibold text-white hover:bg-[#1D3D32]"
+          >
+            Cari kamar
+            <ArrowUpRight size={16} aria-hidden="true" />
+          </Link>
         </div>
       </div>
     </article>
