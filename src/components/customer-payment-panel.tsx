@@ -77,11 +77,7 @@ function isStartedPayment(
 
 function getPaymentRequestError(payload: unknown, status: number) {
   const message = getErrorMessage(payload, "");
-  if (
-    status === 503
-    || message.includes("Sandbox belum siap")
-    || message.includes("APP_BASE_URL")
-  ) {
+  if (status === 503 && (!message || message === "Pembayaran Sandbox belum siap dikonfigurasi.")) {
     return "Pembayaran Sandbox belum siap. Pastikan MIDTRANS_SERVER_KEY berisi Server Key Sandbox, MIDTRANS_IS_PRODUCTION=false, MIDTRANS_MOCK_MODE=false, dan APP_BASE_URL sesuai alamat aplikasi.";
   }
   return message || "Pembayaran belum dapat dimulai. Silakan coba kembali.";
@@ -100,9 +96,13 @@ export function CustomerPaymentPanel({
     redirectUrl: string;
   } | null>(null);
   const requestInFlight = useRef(false);
+  const midtransPayments = payments.filter((payment) => payment.provider === "MIDTRANS");
+  const hasOtherPendingPayment = payments.some(
+    (payment) => payment.provider !== "MIDTRANS" && payment.status === "PENDING",
+  );
   const visiblePayments = checkout
-    ? [checkout.payment, ...payments.filter((payment) => payment.id !== checkout.payment.id)]
-    : payments;
+    ? [checkout.payment, ...midtransPayments.filter((payment) => payment.id !== checkout.payment.id)]
+    : midtransPayments;
   const latestPayment = visiblePayments[0];
   const canPay = reservationStatus === "PENDING";
 
@@ -131,6 +131,7 @@ export function CustomerPaymentPanel({
       setCheckout({
         payment: {
           ...payload.payment,
+          provider: "MIDTRANS",
           paymentType: null,
           expiresAt: null,
           paidAt: null,
@@ -219,16 +220,22 @@ export function CustomerPaymentPanel({
       ) : (
         <div aria-live="polite" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#D8CEBF] bg-white/70 p-4">
           <div>
-            <p className="text-sm font-semibold text-espresso">Belum dibayar</p>
-            <p className="mt-1 text-sm text-[#66594C]">Belum ada transaksi pembayaran untuk reservasi ini.</p>
+            <p className="text-sm font-semibold text-espresso">Belum ada transaksi Midtrans</p>
+            <p className="mt-1 text-sm text-[#66594C]">Belum ada pembayaran yang dimulai melalui Midtrans untuk reservasi ini.</p>
           </div>
-          <StatusBadge tone="taupe">Belum dibayar</StatusBadge>
+          <StatusBadge tone="taupe">Midtrans belum dimulai</StatusBadge>
         </div>
       )}
 
       {error && (
         <p role="alert" className="mt-4 rounded-lg border border-[#E8C9C4] bg-[#F7E5E2] p-3 text-sm text-[#783B32]">
           {error}
+        </p>
+      )}
+
+      {canPay && hasOtherPendingPayment && (
+        <p className="mt-4 rounded-lg border border-[#E8D9B9] bg-[#FAF4E8] p-3 text-sm text-[#66594C]">
+          Selesaikan atau batalkan transaksi pembayaran lain yang masih menunggu sebelum memulai Midtrans.
         </p>
       )}
 
@@ -243,7 +250,7 @@ export function CustomerPaymentPanel({
             Lanjutkan ke halaman pembayaran
             <ExternalLink size={16} aria-hidden="true" />
           </a>
-        ) : canPay && (
+        ) : canPay && !hasOtherPendingPayment && (
           <button
             type="button"
             onClick={startPayment}

@@ -1,9 +1,15 @@
 import { randomUUID } from "node:crypto";
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/src/lib/prisma";
-import { hashGuestReservationAccessToken } from "@/src/lib/hotel/guest-reservation-access";
+import {
+  getGuestReservationAccessToken,
+  hasGuestReservationAccess,
+  hashGuestReservationAccessToken,
+} from "@/src/lib/hotel/guest-reservation-access";
+import { getSession } from "@/src/lib/auth/session";
 import {
   createMidtransSnap,
+  getMidtransSnapFailureMessage,
   getMidtransSandboxServerKey,
   midtransSnapRedirectUrl,
 } from "./midtrans";
@@ -19,7 +25,7 @@ export type ReservationPaymentAccess =
   | { kind: "customer"; userId: string }
   | { kind: "guest"; token: string };
 
-function getReservationAccessWhere(access: ReservationPaymentAccess): Prisma.ReservationWhereInput {
+export function getReservationAccessWhere(access: ReservationPaymentAccess): Prisma.ReservationWhereInput {
   if (access.kind === "customer") {
     return { customer: { is: { userId: access.userId } } };
   }
@@ -31,6 +37,18 @@ function getReservationAccessWhere(access: ReservationPaymentAccess): Prisma.Res
       },
     },
   };
+}
+
+export async function getCustomerReservationPaymentAccess(reservationId: string) {
+  const session = await getSession();
+  const guestToken = await getGuestReservationAccessToken(reservationId);
+  if (guestToken && await hasGuestReservationAccess(reservationId)) {
+    return { kind: "guest" as const, token: guestToken };
+  }
+  if (session?.role === "CUSTOMER") {
+    return { kind: "customer" as const, userId: session.sub };
+  }
+  return null;
 }
 
 async function createOrReusePayment(reservationId: string, access: ReservationPaymentAccess) {
@@ -68,15 +86,21 @@ async function createOrReusePayment(reservationId: string, access: ReservationPa
       throw new CustomerPaymentError("Email kontak reservasi tidak tersedia", 409);
     }
 
-    const existing = await tx.payment.findFirst({
+    const pending = await tx.payment.findFirst({
       where: {
         reservationId: ownedReservation.id,
-        provider: "MIDTRANS",
         status: "PENDING",
       },
       orderBy: { createdAt: "desc" },
     });
-    if (existing) {
+    if (pending && pending.provider !== "MIDTRANS") {
+      throw new CustomerPaymentError(
+        "Masih ada transaksi pembayaran lain yang menunggu. Selesaikan atau tunggu transaksi tersebut terlebih dahulu.",
+        409,
+      );
+    }
+    if (pending) {
+      const existing = pending;
       if (!existing.snapToken) {
         throw new CustomerPaymentError("Pembayaran sedang diproses. Muat ulang halaman beberapa saat lagi.", 409);
       }
@@ -260,7 +284,7 @@ export async function startReservationPayment(
       console.error("Failed to record Midtrans Snap creation failure", updateError);
     }
     throw new CustomerPaymentError(
-      "Pembayaran belum dapat dimulai. Silakan coba kembali atau hubungi staf hotel.",
+      getMidtransSnapFailureMessage(error),
       502,
     );
   }

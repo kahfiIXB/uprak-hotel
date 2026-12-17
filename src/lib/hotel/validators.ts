@@ -111,6 +111,26 @@ export const customerPaymentCreateSchema = z.object({
   reservationId: z.string().min(1),
 });
 
+export const demoPaymentCreateSchema = z.object({
+  reservationId: z.string().min(1),
+  paymentType: z.enum([
+    "VIRTUAL_ACCOUNT_BCA",
+    "VIRTUAL_ACCOUNT_BNI",
+    "VIRTUAL_ACCOUNT_BRI",
+    "QRIS_DEMO",
+    "EWALLET_DEMO",
+    "BANK_TRANSFER_DEMO",
+  ]),
+});
+
+export type DemoPaymentType = z.infer<typeof demoPaymentCreateSchema>["paymentType"];
+
+export const demoPaymentOutcomeSchema = z.object({
+  outcome: z.enum(["SETTLEMENT", "DENY", "EXPIRE"]),
+});
+
+export type DemoPaymentOutcome = z.infer<typeof demoPaymentOutcomeSchema>["outcome"];
+
 export const paymentStatusSchema = z.object({
   status: z.enum(["PENDING", "SETTLEMENT", "CAPTURE", "DENY", "EXPIRE", "CANCEL", "REFUND", "FAILED"]),
 });

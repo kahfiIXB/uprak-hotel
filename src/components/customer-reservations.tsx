@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, CalendarDays, RefreshCw } from "lucide-react";
 import { StatusBadge } from "@/src/components/ui/status-badge";
 import { CustomerPaymentPanel } from "@/src/components/customer-payment-panel";
+import { DemoPaymentPanel } from "@/src/components/demo-payment-panel";
 import {
   customerReservationStatuses,
   type CustomerReservationDetail,
@@ -52,6 +53,7 @@ function isCustomerPaymentSummary(value: unknown): value is CustomerPaymentSumma
   return isRecord(value)
     && typeof value.id === "string"
     && typeof value.orderId === "string"
+    && ["MIDTRANS", "DEMO", "CASH", "CARD", "TRANSFER"].includes(String(value.provider))
     && isCustomerPaymentStatus(value.status)
     && typeof value.grossAmount === "number"
     && (value.paymentType === null || typeof value.paymentType === "string")
@@ -256,9 +258,11 @@ export function CustomerReservationList() {
 export function CustomerReservationDetail({
   reservationId,
   isGuest = false,
+  demoPaymentEnabled = false,
 }: {
   reservationId: string;
   isGuest?: boolean;
+  demoPaymentEnabled?: boolean;
 }) {
   const [state, setState] = useState<RequestState<CustomerReservationDetail>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -368,6 +372,13 @@ export function CustomerReservationDetail({
         payments={reservation.payments}
         onStatusUpdated={() => setAttempt((value) => value + 1)}
       />
+      {demoPaymentEnabled && (
+        <DemoPaymentPanel
+          reservationId={reservation.id}
+          reservationStatus={reservation.status}
+          payments={reservation.payments}
+        />
+      )}
     </div>
   );
 }

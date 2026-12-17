@@ -27,11 +27,12 @@ const customerReservationDetailSelect = {
     },
   },
   payments: {
-    where: { provider: "MIDTRANS" },
+    where: { provider: { in: ["MIDTRANS", "DEMO"] } },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
       orderId: true,
+      provider: true,
       status: true,
       grossAmount: true,
       paymentType: true,
