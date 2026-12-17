@@ -26,6 +26,10 @@ export type CustomerPaymentStatus =
 export type CustomerPaymentSummary = {
   id: string;
   orderId: string;
+<<<<<<< HEAD
+  provider: "MIDTRANS" | "DEMO" | "CASH" | "CARD" | "TRANSFER";
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
   status: CustomerPaymentStatus;
   grossAmount: number;
   paymentType: string | null;

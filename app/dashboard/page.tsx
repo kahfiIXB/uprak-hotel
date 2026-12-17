@@ -40,6 +40,10 @@ export default async function DashboardPage() {
     }),
     prisma.payment.aggregate({
       where: {
+<<<<<<< HEAD
+        provider: { not: "DEMO" },
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
         status: { in: ["SETTLEMENT", "CAPTURE"] },
         paidAt: { gte: monthStart, lt: nextMonthStart },
       },

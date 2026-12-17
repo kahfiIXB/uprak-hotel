@@ -653,3 +653,53 @@
 #### Remaining work
 - Real Midtrans Sandbox credentials remain required for an actual hosted payment test.
 - Run a full browser checkout and payment-status test after Sandbox credentials are configured.
+<<<<<<< HEAD
+
+### Paket 5 - Velora Demo Pay
+- Added a separate, explicitly enabled DEMO payment provider while retaining Midtrans as its own provider and checkout flow.
+- Added a customer/guest-only demo checkout with a persistent non-monetary disclaimer, visual-only payment methods, a 15-minute expiry countdown, and confirmed server-side outcomes for simulated settlement, denial, and expiry.
+- Demo payment creation uses the reservation's server-side total, prevents another pending provider transaction, verifies reservation ownership, and records status history plus audit entries. Terminal outcomes are idempotent and do not call an external gateway.
+- Demo settlement confirms a still-pending reservation; demo expiry cancels a still-pending reservation. Reports and revenue summaries exclude DEMO payments; payment administration labels and totals keep simulation values separate.
+- Added `DEMO` to the Prisma provider enum and created a migration. The migration was not applied; the configured database may be remote.
+- Demo Pay is disabled unless `DEMO_PAYMENT_ENABLED="true"` is explicitly configured. `.env.example` keeps it disabled by default; the local `.env` and production environment were not changed.
+
+#### Files changed for Paket 5
+- `.env.example`
+- `app/api/hotel/payments/demo/route.ts`
+- `app/api/hotel/payments/demo/[orderId]/route.ts`
+- `app/api/hotel/payments/route.ts`
+- `app/api/hotel/reports/export/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/dashboard/page.tsx`
+- `app/dashboard/payments/page.tsx`
+- `app/dashboard/reports/page.tsx`
+- `app/demo-pay/[orderId]/page.tsx`
+- `app/reservations/[id]/page.tsx`
+- `prisma/schema.prisma`
+- `prisma/migrations/20261217120000_demo_payment_provider/migration.sql`
+- `src/components/customer-payment-panel.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/components/demo-checkout.tsx`
+- `src/components/demo-payment-panel.tsx`
+- `src/lib/hotel/customer-reservations.ts`
+- `src/lib/hotel/validators.ts`
+- `src/lib/payments/customer-payment.ts`
+- `src/lib/payments/demo-payment.ts`
+- `src/lib/payments/payment-service.ts`
+- `PROJECT_PROGRESS.md`
+
+#### Dependencies and validation
+- Dependencies added: none.
+- Prisma schema validation and client generation: passed.
+- TypeScript type-check: passed.
+- ESLint for changed TypeScript files: passed.
+- `git diff --check`: passed.
+- Production build: blocked by the existing `/gallery` route's uncached runtime data during prerendering. This unrelated route was not changed.
+- No migration or database operation was run; no payment, booking, or browser checkout was tested against the configured database.
+
+#### Remaining work
+- Explicitly configure `DEMO_PAYMENT_ENABLED="true"` only in an environment intended for simulation.
+- Review the migration target and obtain approval before applying it to any database.
+- Resolve the existing `/gallery` prerendering build blocker, then rerun the production build and test the complete checkout against a migrated, non-production database.
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497

@@ -45,6 +45,7 @@ enum PaymentProvider {
   CASH
   CARD
   TRANSFER
+  DEMO
 }
 
 enum RoomStatus {

@@ -5,6 +5,18 @@ import { isSameOrigin } from "@/src/lib/auth/security";
 import { getSession } from "@/src/lib/auth/session";
 import { paymentCreateSchema } from "@/src/lib/hotel/validators";
 import { customerPaymentCreateSchema } from "@/src/lib/hotel/validators";
+<<<<<<< HEAD
+import {
+  createMidtransSnap,
+  getMidtransSandboxServerKey,
+  getMidtransSnapFailureMessage,
+} from "@/src/lib/payments/midtrans";
+import {
+  CustomerPaymentError,
+  getCustomerReservationPaymentAccess,
+  startReservationPayment,
+} from "@/src/lib/payments/customer-payment";
+=======
 import { createMidtransSnap, getMidtransSandboxServerKey } from "@/src/lib/payments/midtrans";
 import {
   CustomerPaymentError,
@@ -14,6 +26,7 @@ import {
   getGuestReservationAccessToken,
   hasGuestReservationAccess,
 } from "@/src/lib/hotel/guest-reservation-access";
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
 
 export async function GET(request: NextRequest) {
   const auth = await requireApiRole(["ADMIN", "MANAGER"]);
@@ -40,6 +53,9 @@ export async function POST(request: NextRequest) {
     if (!parsedCustomerPayment.success) {
       return Response.json({ error: "Reservasi tidak valid" }, { status: 400 });
     }
+<<<<<<< HEAD
+    const paymentAccess = await getCustomerReservationPaymentAccess(parsedCustomerPayment.data.reservationId);
+=======
     const guestToken = await getGuestReservationAccessToken(parsedCustomerPayment.data.reservationId);
     const hasGuestAccess = guestToken
       ? await hasGuestReservationAccess(parsedCustomerPayment.data.reservationId)
@@ -52,6 +68,7 @@ export async function POST(request: NextRequest) {
       : session?.role === "CUSTOMER"
         ? { kind: "customer" as const, userId: session.sub }
         : null;
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
     if (!paymentAccess) {
       return Response.json({ error: "Reservasi tidak ditemukan" }, { status: 404 });
     }
@@ -140,7 +157,11 @@ export async function POST(request: NextRequest) {
       );
     } catch (error) {
       console.error("Staff Midtrans payment initiation failed", error);
+<<<<<<< HEAD
+      return Response.json({ error: getMidtransSnapFailureMessage(error) }, { status: 502 });
+=======
       return Response.json({ error: "Pembayaran Midtrans Sandbox belum dapat dimulai." }, { status: 502 });
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
     }
   }
   return Response.json(payment, { status: 201 });
