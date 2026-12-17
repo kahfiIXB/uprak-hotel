@@ -27,12 +27,19 @@ const customerReservationDetailSelect = {
     },
   },
   payments: {
+<<<<<<< HEAD
     where: { provider: { in: ["MIDTRANS", "DEMO"] } },
+=======
+    where: { provider: "MIDTRANS" },
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
       orderId: true,
+<<<<<<< HEAD
       provider: true,
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
       status: true,
       grossAmount: true,
       paymentType: true,

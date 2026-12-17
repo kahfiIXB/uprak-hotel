@@ -111,6 +111,7 @@ export const customerPaymentCreateSchema = z.object({
   reservationId: z.string().min(1),
 });
 
+<<<<<<< HEAD
 export const demoPaymentCreateSchema = z.object({
   reservationId: z.string().min(1),
   paymentType: z.enum([
@@ -131,6 +132,8 @@ export const demoPaymentOutcomeSchema = z.object({
 
 export type DemoPaymentOutcome = z.infer<typeof demoPaymentOutcomeSchema>["outcome"];
 
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
 export const paymentStatusSchema = z.object({
   status: z.enum(["PENDING", "SETTLEMENT", "CAPTURE", "DENY", "EXPIRE", "CANCEL", "REFUND", "FAILED"]),
 });

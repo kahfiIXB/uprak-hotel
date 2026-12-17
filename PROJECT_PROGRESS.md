@@ -653,6 +653,7 @@
 #### Remaining work
 - Real Midtrans Sandbox credentials remain required for an actual hosted payment test.
 - Run a full browser checkout and payment-status test after Sandbox credentials are configured.
+<<<<<<< HEAD
 
 ### Paket 5 - Velora Demo Pay
 - Added a separate, explicitly enabled DEMO payment provider while retaining Midtrans as its own provider and checkout flow.
@@ -700,3 +701,5 @@
 - Explicitly configure `DEMO_PAYMENT_ENABLED="true"` only in an environment intended for simulation.
 - Review the migration target and obtain approval before applying it to any database.
 - Resolve the existing `/gallery` prerendering build blocker, then rerun the production build and test the complete checkout against a migrated, non-production database.
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497

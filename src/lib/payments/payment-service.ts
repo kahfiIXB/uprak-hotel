@@ -1,7 +1,12 @@
 import type { PaymentStatus, ReservationStatus } from "@prisma/client";
 
+<<<<<<< HEAD
 const terminalFailureStatuses: PaymentStatus[] = ["FAILED", "DENY", "EXPIRE", "CANCEL"];
 const successfulStatuses: PaymentStatus[] = ["SETTLEMENT", "CAPTURE"];
+=======
+const terminalFailureStatuses: InternalPaymentStatus[] = ["FAILED", "DENY", "EXPIRE", "CANCEL"];
+const successfulStatuses: InternalPaymentStatus[] = ["SETTLEMENT", "CAPTURE"];
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
 
 export function isPaymentTransitionAllowed(before: PaymentStatus, next: PaymentStatus) {
   if (before === next) return true;

@@ -23,7 +23,10 @@ export async function GET() {
   const end = new Date(`${nextMonthKey}T00:00:00.000+07:00`);
   const payments = await prisma.payment.findMany({
     where: {
+<<<<<<< HEAD
       provider: { not: "DEMO" },
+=======
+>>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
       status: { in: ["SETTLEMENT", "CAPTURE"] },
       paidAt: { gte: start, lt: end },
     },
