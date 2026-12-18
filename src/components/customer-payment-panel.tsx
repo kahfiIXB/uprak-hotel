@@ -48,63 +48,12 @@ function formatMoney(value: number) {
   }).format(value);
 }
 
-<<<<<<< HEAD
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("id-ID", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "Asia/Jakarta",
   }).format(new Date(value));
-=======
-function isSafeSandboxUrl(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:"
-      && url.hostname === "app.sandbox.midtrans.com"
-      && url.pathname.startsWith("/snap/v2/vtweb/");
-  } catch {
-    return false;
-  }
-}
-
-function getErrorMessage(payload: unknown, fallback: string) {
-  return isRecord(payload) && typeof payload.error === "string" ? payload.error : fallback;
-}
-
-function isStartedPayment(
-  value: unknown,
-): value is {
-  id: string;
-  orderId: string;
-  status: "PENDING";
-  grossAmount: number;
-  createdAt: string;
-} {
-  return isRecord(value)
-    && typeof value.id === "string"
-    && typeof value.orderId === "string"
-    && value.status === "PENDING"
-    && typeof value.grossAmount === "number"
-    && Number.isFinite(value.grossAmount)
-    && typeof value.createdAt === "string";
-}
-
-function getPaymentRequestError(payload: unknown, status: number) {
-  const message = getErrorMessage(payload, "");
-<<<<<<< HEAD
-  if (status === 503 && (!message || message === "Pembayaran Sandbox belum siap dikonfigurasi.")) {
-=======
-  if (
-    status === 503
-    || message.includes("Sandbox belum siap")
-    || message.includes("APP_BASE_URL")
-  ) {
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
-    return "Pembayaran Sandbox belum siap. Pastikan MIDTRANS_SERVER_KEY berisi Server Key Sandbox, MIDTRANS_IS_PRODUCTION=false, MIDTRANS_MOCK_MODE=false, dan APP_BASE_URL sesuai alamat aplikasi.";
-  }
-  return message || "Pembayaran belum dapat dimulai. Silakan coba kembali.";
->>>>>>> origin/main
 }
 
 export function CustomerPaymentPanel({
@@ -122,24 +71,7 @@ export function CustomerPaymentPanel({
   const [error, setError] = useState("");
   const [printingPayment, setPrintingPayment] = useState<CustomerPaymentSummary | null>(null);
   const requestInFlight = useRef(false);
-<<<<<<< HEAD
   const latestPayment = payments[0];
-=======
-<<<<<<< HEAD
-  const midtransPayments = payments.filter((payment) => payment.provider === "MIDTRANS");
-  const hasOtherPendingPayment = payments.some(
-    (payment) => payment.provider !== "MIDTRANS" && payment.status === "PENDING",
-  );
-  const visiblePayments = checkout
-    ? [checkout.payment, ...midtransPayments.filter((payment) => payment.id !== checkout.payment.id)]
-    : midtransPayments;
-=======
-  const visiblePayments = checkout
-    ? [checkout.payment, ...payments.filter((payment) => payment.id !== checkout.payment.id)]
-    : payments;
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
-  const latestPayment = visiblePayments[0];
->>>>>>> origin/main
   const canPay = reservationStatus === "PENDING";
   const pendingTransferPayment = latestPayment?.provider === "TRANSFER" && latestPayment.status === "PENDING";
   const showTransferDetails = canPay && (
@@ -170,30 +102,7 @@ export function CustomerPaymentPanel({
             : "Pembayaran belum dapat dicatat.",
         );
       }
-<<<<<<< HEAD
       onStatusUpdated();
-=======
-      if (
-        !isRecord(payload)
-        || !isStartedPayment(payload.payment)
-        || !isSafeSandboxUrl(payload.redirectUrl)
-      ) {
-        throw new Error("Tautan pembayaran Sandbox tidak valid.");
-      }
-      setCheckout({
-        payment: {
-          ...payload.payment,
-<<<<<<< HEAD
-          provider: "MIDTRANS",
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
-          paymentType: null,
-          expiresAt: null,
-          paidAt: null,
-        },
-        redirectUrl: payload.redirectUrl,
-      });
->>>>>>> origin/main
     } catch (requestError) {
       setError(requestError instanceof Error ? requestError.message : "Pembayaran belum dapat dicatat.");
     } finally {
@@ -259,17 +168,10 @@ export function CustomerPaymentPanel({
       ) : (
         <div aria-live="polite" className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-[#D8CEBF] bg-white/70 p-4">
           <div>
-<<<<<<< HEAD
-            <p className="text-sm font-semibold text-espresso">Belum ada transaksi Midtrans</p>
-            <p className="mt-1 text-sm text-[#66594C]">Belum ada pembayaran yang dimulai melalui Midtrans untuk reservasi ini.</p>
-          </div>
-          <StatusBadge tone="taupe">Midtrans belum dimulai</StatusBadge>
-=======
             <p className="text-sm font-semibold text-espresso">Belum dibayar</p>
             <p className="mt-1 text-sm text-[#66594C]">Belum ada transaksi pembayaran untuk reservasi ini.</p>
           </div>
           <StatusBadge tone="taupe">Belum dibayar</StatusBadge>
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
         </div>
       )}
 
@@ -279,7 +181,6 @@ export function CustomerPaymentPanel({
         </p>
       )}
 
-<<<<<<< HEAD
       {canPay && latestPayment?.status !== "PENDING" && (
         <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
           <label className="grid gap-2 text-sm font-medium text-espresso">
@@ -294,33 +195,6 @@ export function CustomerPaymentPanel({
               <option value="TRANSFER">Transfer Bank</option>
             </select>
           </label>
-=======
-<<<<<<< HEAD
-      {canPay && hasOtherPendingPayment && (
-        <p className="mt-4 rounded-lg border border-[#E8D9B9] bg-[#FAF4E8] p-3 text-sm text-[#66594C]">
-          Selesaikan atau batalkan transaksi pembayaran lain yang masih menunggu sebelum memulai Midtrans.
-        </p>
-      )}
-
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-        {checkout && latestPayment?.id === checkout.payment.id ? (
-          <a
-            href={checkout.redirectUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-forest px-5 text-sm font-semibold text-white hover:bg-[#1D3D32] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
-            Lanjutkan ke halaman pembayaran
-            <ExternalLink size={16} aria-hidden="true" />
-          </a>
-<<<<<<< HEAD
-        ) : canPay && !hasOtherPendingPayment && (
-=======
-        ) : canPay && (
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
->>>>>>> origin/main
           <button
             type="button"
             onClick={() => void startPayment()}

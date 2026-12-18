@@ -51,10 +51,6 @@ export default async function ReportsPage() {
   ] = await Promise.all([
     prisma.payment.findMany({
       where: {
-<<<<<<< HEAD
-        provider: { not: "DEMO" },
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
         status: { in: ["SETTLEMENT", "CAPTURE"] },
         paidAt: { gte: rangeStart, lt: rangeEnd },
       },
@@ -130,11 +126,7 @@ export default async function ReportsPage() {
       </header>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-<<<<<<< HEAD
-        <SummaryCard label="Pendapatan bulan ini" value={formatMoney(currentRevenue)} detail="Settlement dan capture non-demo terverifikasi" icon={CircleDollarSign} tone="green" />
-=======
         <SummaryCard label="Pendapatan bulan ini" value={formatMoney(currentRevenue)} detail="Settlement dan capture terverifikasi" icon={CircleDollarSign} tone="green" />
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
         <SummaryCard label="Okupansi bulan ini" value={occupancy === null ? "—" : `${occupancy}%`} detail={occupancy === null ? "Belum ada kamar operasional" : `${occupiedNights} malam kamar terpesan`} icon={BedDouble} tone="gold" />
         <SummaryCard label="Reservasi bulan ini" value={String(reservationCount)} detail="Berdasarkan tanggal check-in" icon={CalendarDays} tone="taupe" />
         <SummaryCard label="Rating ulasan" value={reviews._avg.rating === null ? "—" : reviews._avg.rating.toFixed(1)} detail={reviews._count._all === 0 ? "Belum ada ulasan terbit" : `${reviews._count._all} ulasan terbit`} icon={Star} tone="gold" />
@@ -144,11 +136,7 @@ export default async function ReportsPage() {
         <article className="rounded-2xl border border-[#E3DACD] bg-white p-5 sm:p-6">
           <div>
             <h2 className="font-semibold text-espresso">Pendapatan enam bulan terakhir</h2>
-<<<<<<< HEAD
-            <p className="mt-1 text-sm text-taupe">Settlement dan capture non-demo; nilai simulasi dikecualikan.</p>
-=======
             <p className="mt-1 text-sm text-taupe">Hanya pembayaran yang sudah settlement atau capture.</p>
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
           </div>
           {peakRevenue > 0 ? (
             <div className="mt-7 grid h-56 grid-cols-6 items-end gap-3 border-b border-l border-[#E3DACD] px-3">

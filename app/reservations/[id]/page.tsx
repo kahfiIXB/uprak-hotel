@@ -4,14 +4,7 @@ import { SiteHeader } from "@/src/components/public/site-header";
 import { SiteFooter } from "@/src/components/public/site-footer";
 import { CustomerReservationDetail } from "@/src/components/customer-reservations";
 import { hasGuestReservationAccess } from "@/src/lib/hotel/guest-reservation-access";
-<<<<<<< HEAD
 import { getBankTransferDetails } from "@/src/lib/payments/bank-transfer";
-=======
-<<<<<<< HEAD
-import { isDemoPaymentEnabled } from "@/src/lib/payments/demo-payment";
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
->>>>>>> origin/main
 
 export const instant = false;
 
@@ -38,24 +31,12 @@ export default async function ReservationDetailPage({
               : "Informasi reservasi yang terhubung dengan akun Anda."}
           </p>
         </header>
-<<<<<<< HEAD
-=======
-<<<<<<< HEAD
->>>>>>> origin/main
         <CustomerReservationDetail
           key={id}
           reservationId={id}
           isGuest={hasGuestAccess}
-<<<<<<< HEAD
           bankTransferDetails={getBankTransferDetails()}
         />
-=======
-          demoPaymentEnabled={isDemoPaymentEnabled()}
-        />
-=======
-        <CustomerReservationDetail key={id} reservationId={id} isGuest={hasGuestAccess} />
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
->>>>>>> origin/main
       </main>
       <SiteFooter />
     </div>

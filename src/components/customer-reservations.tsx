@@ -5,10 +5,6 @@ import Link from "next/link";
 import { ArrowLeft, CalendarDays, RefreshCw } from "lucide-react";
 import { StatusBadge } from "@/src/components/ui/status-badge";
 import { CustomerPaymentPanel } from "@/src/components/customer-payment-panel";
-<<<<<<< HEAD
-import { DemoPaymentPanel } from "@/src/components/demo-payment-panel";
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
 import {
   customerReservationStatuses,
   type CustomerReservationDetail,
@@ -62,14 +58,7 @@ function isCustomerPaymentSummary(value: unknown): value is CustomerPaymentSumma
   return isRecord(value)
     && typeof value.id === "string"
     && typeof value.orderId === "string"
-<<<<<<< HEAD
     && isCustomerPaymentProvider(value.provider)
-=======
-<<<<<<< HEAD
-    && ["MIDTRANS", "DEMO", "CASH", "CARD", "TRANSFER"].includes(String(value.provider))
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
->>>>>>> origin/main
     && isCustomerPaymentStatus(value.status)
     && typeof value.grossAmount === "number"
     && (value.paymentType === null || typeof value.paymentType === "string")
@@ -329,25 +318,11 @@ export function CustomerReservationList() {
 export function CustomerReservationDetail({
   reservationId,
   isGuest = false,
-<<<<<<< HEAD
   bankTransferDetails,
 }: {
   reservationId: string;
   isGuest?: boolean;
   bankTransferDetails: BankTransferDetails | null;
-=======
-<<<<<<< HEAD
-  demoPaymentEnabled = false,
-}: {
-  reservationId: string;
-  isGuest?: boolean;
-  demoPaymentEnabled?: boolean;
-=======
-}: {
-  reservationId: string;
-  isGuest?: boolean;
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
->>>>>>> origin/main
 }) {
   const [state, setState] = useState<RequestState<CustomerReservationDetail>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -470,16 +445,6 @@ export function CustomerReservationDetail({
         bankTransferDetails={bankTransferDetails}
         onStatusUpdated={() => setAttempt((value) => value + 1)}
       />
-<<<<<<< HEAD
-      {demoPaymentEnabled && (
-        <DemoPaymentPanel
-          reservationId={reservation.id}
-          reservationStatus={reservation.status}
-          payments={reservation.payments}
-        />
-      )}
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
     </div>
   );
 }

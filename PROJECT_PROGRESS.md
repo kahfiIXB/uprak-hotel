@@ -653,3 +653,137 @@
 #### Remaining work
 - Real Midtrans Sandbox credentials remain required for an actual hosted payment test.
 - Run a full browser checkout and payment-status test after Sandbox credentials are configured.
+
+### Manual payment and hotel image follow-up
+- Replaced the customer-facing Midtrans/Snap payment flow with manual payment choices for CASH, CARD, and TRANSFER.
+- Customer payments are created server-side from the reservation amount and enter `PENDING` until staff confirmation.
+- Staff can create manual payments, confirm settlement, and reject or cancel payment records from the dashboard.
+- Added printable 80 mm receipts for confirmed/manual settlements in the customer detail and payment dashboard.
+- Removed Midtrans configuration variables from `.env.example`; local unused Midtrans credential variables were cleaned from `.env`.
+- Added local image assets for the hotel hero, deluxe room, suite room, pool, and spa; gallery, facilities, room cards, and booking cards now display images.
+
+#### Files changed for manual payment and images
+- `app/dashboard/payments/page.tsx`
+- `app/api/hotel/payments/route.ts`
+- `app/api/hotel/payments/[id]/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/gallery/page.tsx`
+- `app/facilities/page.tsx`
+- `app/page.tsx`
+- `app/rooms/page.tsx`
+- `app/globals.css`
+- `.env.example`
+- `src/components/dashboard/payment-management.tsx`
+- `src/components/customer-payment-panel.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/components/public/room-card.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/lib/payments/customer-payment.ts`
+- `src/lib/hotel/validators.ts`
+- `public/images/`
+- `PROJECT_PROGRESS.md`
+
+#### Validation
+- ESLint: passed.
+- TypeScript type-check: passed.
+- Production build: passed, including all application routes.
+- Aiven MySQL migration status: up to date.
+- Manual payment API test passed: CASH payment created in `PENDING`, staff confirmed it to `SETTLEMENT`, and reservation changed to `CONFIRMED`.
+- Temporary reservation, payment, history, and audit test records were removed.
+- Browser validation of `/gallery` passed at desktop width; room, pool, suite, spa, and hero assets loaded locally.
+
+### Bug-fix pass - payment integrity and reservation operations
+- Removed client-submitted payment amounts as a source of truth; staff payments now use the reservation total read inside a serializable transaction.
+- Added same-origin checks, bounded payment listing, serialized/idempotent pending-payment creation, and rejection of conflicting pending methods.
+- Enforced an explicit payment state-transition matrix so completed/refunded/terminal payments cannot be downgraded or reopened; refunds are recorded in payment history and audit logs.
+- Prevented cancellation of settled reservations until the payment is refunded, and avoided cancelling a completed stay when recording a refund.
+- Synchronized room occupancy on check-in. Check-out now moves the room to cleaning and creates an auditable pending housekeeping task; rooms in maintenance/out-of-service are not overwritten.
+- Reworked the Stage 8 regression cases to cover manual payments, duplicate requests, invalid origins, illegal status changes, refunds, and room/housekeeping lifecycle. Tests remain intentionally unrun because the configured `DATABASE_URL` targets Aiven `defaultdb`, not the QA runner's local-only `uprak_hotel`; no mutating suite was run against Aiven.
+- Added an application-level error boundary so unexpected page failures show a recoverable message instead of a blank screen.
+- Verified all five local hotel image URLs return HTTP 200 on the production server. Production smoke tests returned HTTP 200 for `/`, `/rooms`, `/facilities`, `/gallery`, `/login`, `/register`, and `/staff/login`.
+- Browser navigation inspection surfaced intermittent local dev-server 500/HMR WebSocket failures while a production build was running concurrently. A clean production build with no concurrent dev server completed successfully; the temporary production server was stopped after smoke tests.
+
+#### Files changed in this pass
+- `app/api/hotel/payments/route.ts`
+- `app/api/hotel/payments/[id]/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/error.tsx`
+- `scripts/qa-stage8.mjs`
+- `src/components/dashboard/payment-management.tsx`
+- `src/lib/hotel/validators.ts`
+- `src/lib/payments/customer-payment.ts`
+- `PROJECT_PROGRESS.md`
+
+#### Validation
+- ESLint: passed.
+- TypeScript (`tsc --noEmit --incremental false`): passed.
+- Prisma schema validation: passed.
+- Read-only Prisma `SELECT 1` connection to the configured Aiven database: passed; no database rows were changed.
+- QA runner syntax and `git diff --check`: passed.
+- Clean production build: passed; compiled in 21.2 seconds, TypeScript in 65 seconds, and all 49 static pages generated successfully.
+- Database-mutating Stage 8 integration tests: not run, to protect the non-local Aiven database.
+
+### Follow-up - Prisma connection-pool timeout
+- Investigated the reported `PrismaClientKnownRequestError` while loading the homepage. The Aiven server reported 2 active connections against a 46-connection maximum, so the server-wide connection ceiling was not reached during diagnosis.
+- Capped Prisma's per-process pool at 5 connections in development and 1 in production by default, with validated `PRISMA_CONNECTION_LIMIT` overrides. Set the pool wait timeout to 20 seconds by default, also overridable through `PRISMA_POOL_TIMEOUT_SECONDS`.
+- Updated `.env.example` with optional pool settings and guidance to keep the Vercel default at one connection per serverless instance.
+
+#### Validation
+- TypeScript check: passed.
+- Prisma client lint: passed.
+- Read-only Prisma `SELECT 1` against the configured Aiven database using the bounded pool: passed.
+- Restarted the local Next.js development server to replace the already-instantiated global Prisma client. The homepage returned HTTP 200 on four consecutive post-restart requests, and server logs contained no Prisma pool-timeout error.
+- No migration or database writes were performed.
+
+### Follow-up - customer bank-transfer instructions
+- Added server-only configuration for the bank name, account holder, and account number; the confirmed BCA details are stored in the gitignored local `.env`, not in source files.
+- Customer reservation details display the transfer account and server-calculated reservation amount immediately when Transfer Bank is selected, and continue showing the instructions for a pending transfer.
+- Customer transfer payment creation is rejected with a clear configuration error when bank details are missing.
+- Manual transfers remain `PENDING` until funds are verified; selecting the method or viewing the account does not mark the reservation as paid.
+- Production Vercel must be configured with `BANK_TRANSFER_BANK_NAME`, `BANK_TRANSFER_ACCOUNT_NAME`, and `BANK_TRANSFER_ACCOUNT_NUMBER`.
+
+### Follow-up - customer booking cancellation and ZIFI branding
+- Added a same-origin, owner-authorized cancellation endpoint for authenticated customers and guest reservation holders.
+- Customers can cancel pending or confirmed reservations from reservation history or the reservation detail page. Pending manual payments are cancelled atomically with payment-history and audit records.
+- Cancellation is rejected after check-in/check-out, for already-paid reservations awaiting a staff refund, and while a legacy Midtrans payment is still pending. Repeating an already-completed cancellation is safe.
+- Added regression cases for role/origin restrictions, owner cancellation, idempotency, and cancellation of pending payment records. Database-mutating QA remains unrun because configured `DATABASE_URL` targets Aiven rather than the runner's explicitly allowed local database.
+- Rebranded customer, staff, and dashboard page labels and metadata from VELORA to ZIFI. Renamed the local hero image to `zifi-hotel-hero.webp`; retained the existing guest-cookie prefix to avoid invalidating active guest reservation sessions.
+
+#### Validation
+- ESLint on changed application and QA files: passed.
+- TypeScript (`tsc --noEmit --incremental false`): passed.
+- Production build (`npm run build`): passed; the cancellation endpoint was included in the generated route table.
+- Production smoke tests: `/`, `/gallery`, and `/images/zifi-hotel-hero.webp` returned HTTP 200.
+- QA runner syntax and `git diff --check`: passed.
+- Confirmed no VELORA text remains in visible app source; retained only the legacy guest-cookie prefix for compatibility.
+- Database-mutating cancellation integration tests were not run because `.env` targets Aiven, not the runner's permitted local database.
+
+#### Files changed in this follow-up
+- `app/api/hotel/reservations/[id]/cancel/route.ts`
+- `app/page.tsx`
+- `app/layout.tsx`
+- `app/gallery/page.tsx`
+- `app/facilities/page.tsx`
+- `app/reservations/[id]/page.tsx`
+- `app/error.tsx`
+- `app/reservations/error.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/components/public/site-navigation.tsx`
+- `src/components/public/site-footer.tsx`
+- `src/components/auth/auth-page-shell.tsx`
+- `src/components/dashboard/header.tsx`
+- `src/components/dashboard/sidebar.tsx`
+- `scripts/qa-stage8.mjs`
+- `public/images/zifi-hotel-hero.webp` (renamed from previous hero asset)
+
+### Deployment preparation - remove broken payment merge
+- Found committed Git conflict markers in 15 source/configuration files on `main`; `git status` was clean, but TypeScript reported merge-marker errors.
+- Reverted the faulty merge to the verified manual-payment version, restoring the ZIFI branding, cancellation flow, and bank-transfer configuration while removing the conflicting demo/Midtrans payment implementation.
+- No local `.env` values were staged or changed. The valid `.env.example` contains placeholders only.
+
+#### Validation
+- No conflict markers remain in tracked files.
+- ESLint: passed.
+- TypeScript (`tsc --noEmit --incremental false`): passed.
+- Production build (`npm run build`): passed; 49 static pages generated.
+- Database-mutating QA was not run because `.env` points to Aiven rather than the permitted local QA database.

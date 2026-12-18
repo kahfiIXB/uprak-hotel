@@ -1,2 +1,0 @@
-ALTER TABLE `Payment`
-MODIFY `provider` ENUM('MIDTRANS', 'CASH', 'CARD', 'TRANSFER', 'DEMO') NOT NULL;

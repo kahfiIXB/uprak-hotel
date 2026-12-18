@@ -55,24 +55,6 @@ export type InternalPaymentStatus =
 const MIDTRANS_API_BASE_URL = "https://api.sandbox.midtrans.com";
 const MIDTRANS_SNAP_BASE_URL = "https://app.sandbox.midtrans.com";
 
-<<<<<<< HEAD
-export class MidtransSnapRequestError extends Error {
-  constructor(readonly statusCode: number) {
-    super(`Midtrans Sandbox menolak pembuatan pembayaran (HTTP ${statusCode}).`);
-    this.name = "MidtransSnapRequestError";
-  }
-}
-
-export function getMidtransSnapFailureMessage(error: unknown) {
-  if (error instanceof MidtransSnapRequestError && error.statusCode === 403) {
-    return "Midtrans Sandbox menolak pembuatan Snap (HTTP 403). Pastikan fitur Snap aktif untuk akun Sandbox dan Server Key berasal dari merchant yang sama.";
-  }
-  if (error instanceof MidtransSnapRequestError && error.statusCode === 401) {
-    return "Midtrans Sandbox menolak autentikasi (HTTP 401). Pastikan Server Key Sandbox aktif dan berasal dari merchant yang sama.";
-  }
-  return "Pembayaran belum dapat dimulai. Silakan coba kembali atau hubungi staf hotel.";
-}
-
 export function getMidtransSandboxServerKey() {
   if (process.env.MIDTRANS_IS_PRODUCTION === "true") {
     throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
@@ -89,24 +71,6 @@ export function getMidtransSandboxServerKey() {
   return serverKey;
 }
 
-=======
-export function getMidtransSandboxServerKey() {
-  if (process.env.MIDTRANS_IS_PRODUCTION === "true") {
-    throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
-  }
-  if (process.env.MIDTRANS_MOCK_MODE === "true") {
-    throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
-  }
-
-  const serverKey = process.env.MIDTRANS_SERVER_KEY?.trim();
-  if (!serverKey) throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
-  if (!serverKey.startsWith("SB-Mid-server-")) {
-    throw new Error("Pembayaran Sandbox belum siap dikonfigurasi.");
-  }
-  return serverKey;
-}
-
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
 export function verifyMidtransSignature(notification: MidtransNotification) {
   let serverKey: string;
   try {
@@ -176,11 +140,7 @@ export async function createMidtransSnap(params: {
   finishUrl?: string;
 }) {
   const serverKey = getMidtransSandboxServerKey();
-<<<<<<< HEAD
-  const response = await fetch(`${MIDTRANS_SNAP_BASE_URL}/snap/v1/transactions`, {
-=======
   const response = await fetch(`${MIDTRANS_API_BASE_URL}/snap/v1/transactions`, {
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
     method: "POST",
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
@@ -204,11 +164,7 @@ export async function createMidtransSnap(params: {
   });
 
   if (!response.ok) {
-<<<<<<< HEAD
-    throw new MidtransSnapRequestError(response.status);
-=======
     throw new Error(`Midtrans Sandbox menolak pembuatan pembayaran (HTTP ${response.status}).`);
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
   }
   const parsed = snapResponseSchema.safeParse(await response.json().catch(() => null));
   if (!parsed.success) throw new Error("Respons pembuatan pembayaran Midtrans tidak valid.");

@@ -5,28 +5,10 @@ import { prisma } from "@/src/lib/prisma";
 import { requireApiRole } from "@/src/lib/api/authorization";
 import { isSameOrigin } from "@/src/lib/auth/security";
 import { getSession } from "@/src/lib/auth/session";
-<<<<<<< HEAD
 import {
   customerPaymentCreateSchema,
   paymentCreateSchema,
 } from "@/src/lib/hotel/validators";
-=======
-import { paymentCreateSchema } from "@/src/lib/hotel/validators";
-import { customerPaymentCreateSchema } from "@/src/lib/hotel/validators";
-<<<<<<< HEAD
-import {
-  createMidtransSnap,
-  getMidtransSandboxServerKey,
-  getMidtransSnapFailureMessage,
-} from "@/src/lib/payments/midtrans";
-import {
-  CustomerPaymentError,
-  getCustomerReservationPaymentAccess,
-  startReservationPayment,
-} from "@/src/lib/payments/customer-payment";
-=======
-import { createMidtransSnap, getMidtransSandboxServerKey } from "@/src/lib/payments/midtrans";
->>>>>>> origin/main
 import {
   CustomerPaymentError,
   startManualReservationPayment,
@@ -35,11 +17,7 @@ import {
   getGuestReservationAccessToken,
   hasGuestReservationAccess,
 } from "@/src/lib/hotel/guest-reservation-access";
-<<<<<<< HEAD
 import { getBankTransferDetails } from "@/src/lib/payments/bank-transfer";
-=======
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
->>>>>>> origin/main
 
 export async function GET(request: NextRequest) {
   const auth = await requireApiRole(["ADMIN", "MANAGER"]);
@@ -67,9 +45,6 @@ export async function POST(request: NextRequest) {
     if (!parsedCustomerPayment.success) {
       return Response.json({ error: "Reservasi tidak valid" }, { status: 400 });
     }
-<<<<<<< HEAD
-    const paymentAccess = await getCustomerReservationPaymentAccess(parsedCustomerPayment.data.reservationId);
-=======
     const guestToken = await getGuestReservationAccessToken(parsedCustomerPayment.data.reservationId);
     const hasGuestAccess = guestToken
       ? await hasGuestReservationAccess(parsedCustomerPayment.data.reservationId)
@@ -82,7 +57,6 @@ export async function POST(request: NextRequest) {
       : session?.role === "CUSTOMER"
         ? { kind: "customer" as const, userId: session.sub }
         : null;
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
     if (!paymentAccess) {
       return Response.json({ error: "Reservasi tidak ditemukan" }, { status: 404 });
     }
@@ -169,41 +143,11 @@ export async function POST(request: NextRequest) {
         after: JSON.stringify({ status: "PENDING", grossAmount: reservation.totalAmount.toNumber() }),
       },
     });
-<<<<<<< HEAD
     return { kind: "payment" as const, payment, reused: false };
   }, { isolationLevel: "Serializable", timeout: 10000 });
 
   if (result.kind === "not_found") {
     return Response.json({ error: "Reservasi tidak ditemukan" }, { status: 404 });
-=======
-    return created;
-  });
-  if (parsed.data.provider === "MIDTRANS") {
-    try {
-      const snap = await createMidtransSnap({
-        orderId: payment.orderId,
-        grossAmount: parsed.data.grossAmount,
-        customerName: reservation.customer.fullName,
-        customerEmail,
-        customerPhone: reservation.customer.phone,
-      });
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { snapToken: snap.snapToken },
-      });
-      return Response.json(
-        { ...payment, snapToken: snap.snapToken, redirectUrl: snap.redirectUrl },
-        { status: 201 },
-      );
-    } catch (error) {
-      console.error("Staff Midtrans payment initiation failed", error);
-<<<<<<< HEAD
-      return Response.json({ error: getMidtransSnapFailureMessage(error) }, { status: 502 });
-=======
-      return Response.json({ error: "Pembayaran Midtrans Sandbox belum dapat dimulai." }, { status: 502 });
->>>>>>> 9942c843287760544f5cb5ac181df4588cc5e497
-    }
->>>>>>> origin/main
   }
   if (result.kind === "invalid_reservation") {
     return Response.json({ error: "Reservasi tidak dapat menerima pembayaran baru" }, { status: 409 });
