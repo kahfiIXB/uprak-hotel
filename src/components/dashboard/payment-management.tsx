@@ -114,7 +114,6 @@ export function PaymentManagement({
         body: JSON.stringify({
           reservationId,
           provider,
-          grossAmount: selectedReservation.totalAmount,
         }),
       });
       const payload = await readJson(response);
@@ -123,12 +122,14 @@ export function PaymentManagement({
       }
       if (!isRecord(payload) || typeof payload.id !== "string") throw new Error("Respons pembayaran tidak valid.");
       const paymentId = payload.id;
-      setPayments((current) => [{
+      const newPayment: PaymentRow = {
         id: paymentId,
         orderId: String(payload.orderId),
         status: payload.status as PaymentStatus,
         provider,
-        grossAmount: selectedReservation.totalAmount,
+        grossAmount: typeof payload.grossAmount === "number"
+          ? payload.grossAmount
+          : Number(payload.grossAmount),
         paymentType: provider === "CASH" ? "Tunai" : provider === "CARD" ? "Kartu" : "Transfer Bank",
         createdAt: typeof payload.createdAt === "string" ? payload.createdAt : new Date().toISOString(),
         paidAt: null,
@@ -137,8 +138,14 @@ export function PaymentManagement({
           totalAmount: selectedReservation.totalAmount,
           customer: { fullName: selectedReservation.customer.fullName, phone: "" },
         },
-      }, ...current]);
-      setFeedback("Pembayaran berhasil dicatat dan menunggu konfirmasi.");
+      };
+      setPayments((current) => [
+        newPayment,
+        ...current.filter((payment) => payment.id !== paymentId),
+      ]);
+      setFeedback(response.status === 200
+        ? "Pembayaran tertunda yang sama sudah tercatat."
+        : "Pembayaran berhasil dicatat dan menunggu konfirmasi.");
       setReservationId("");
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Pembayaran gagal dicatat.");
@@ -150,7 +157,12 @@ export function PaymentManagement({
 
   async function updateStatus(payment: PaymentRow, status: "SETTLEMENT" | "DENY" | "CANCEL" | "REFUND") {
     if (mutationInFlight.current) return;
-    if (status === "CANCEL" && !window.confirm(`Batalkan pembayaran ${payment.orderId}?`)) return;
+    const confirmation = status === "REFUND"
+      ? `Proses pengembalian dana untuk pembayaran ${payment.orderId}?`
+      : status === "CANCEL"
+        ? `Batalkan pembayaran ${payment.orderId}?`
+        : null;
+    if (confirmation && !window.confirm(confirmation)) return;
     mutationInFlight.current = true;
     setWorking(payment.id);
     setFeedback("");
@@ -171,7 +183,11 @@ export function PaymentManagement({
             paidAt: status === "SETTLEMENT" ? item.paidAt ?? new Date().toISOString() : item.paidAt,
           }
         : item));
-      setFeedback(status === "SETTLEMENT" ? "Pembayaran dikonfirmasi lunas." : "Status pembayaran diperbarui.");
+      setFeedback(status === "SETTLEMENT"
+        ? "Pembayaran dikonfirmasi lunas."
+        : status === "REFUND"
+          ? "Pengembalian dana dicatat."
+          : "Status pembayaran diperbarui.");
     } catch (error) {
       setFeedback(error instanceof Error ? error.message : "Status pembayaran gagal diperbarui.");
     } finally {
@@ -275,9 +291,21 @@ export function PaymentManagement({
                           </>
                         )}
                         {(payment.status === "SETTLEMENT" || payment.status === "CAPTURE") && (
-                          <button type="button" onClick={() => printReceipt(payment)} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-[#D8CEBF] px-3 text-xs font-semibold text-forest">
-                            <Printer size={14} aria-hidden="true" /> Cetak struk
-                          </button>
+                          <>
+                            <button type="button" onClick={() => printReceipt(payment)} className="inline-flex min-h-9 items-center gap-2 rounded-md border border-[#D8CEBF] px-3 text-xs font-semibold text-forest">
+                              <Printer size={14} aria-hidden="true" /> Cetak struk
+                            </button>
+                            {payment.provider !== "MIDTRANS" && (
+                              <button
+                                type="button"
+                                disabled={working === payment.id}
+                                onClick={() => void updateStatus(payment, "REFUND")}
+                                className="min-h-9 rounded-md border border-[#D8CEBF] px-3 text-xs font-semibold text-[#783B32] disabled:opacity-60"
+                              >
+                                Proses refund
+                              </button>
+                            )}
+                          </>
                         )}
                       </div>
                     </td>

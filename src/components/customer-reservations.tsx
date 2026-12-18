@@ -8,12 +8,14 @@ import { CustomerPaymentPanel } from "@/src/components/customer-payment-panel";
 import {
   customerReservationStatuses,
   type CustomerReservationDetail,
+  type CustomerPaymentProvider,
   type CustomerPaymentStatus,
   type CustomerPaymentSummary,
   type CustomerReservationRoom,
   type CustomerReservationStatus,
   type CustomerReservationSummary,
 } from "@/src/lib/hotel/customer-reservations";
+import type { BankTransferDetails } from "@/src/lib/payments/bank-transfer";
 
 type RequestState<T> =
   | { status: "loading" }
@@ -48,10 +50,15 @@ function isCustomerPaymentStatus(value: unknown): value is CustomerPaymentStatus
   ].includes(value);
 }
 
+function isCustomerPaymentProvider(value: unknown): value is CustomerPaymentProvider {
+  return value === "MIDTRANS" || value === "CASH" || value === "CARD" || value === "TRANSFER";
+}
+
 function isCustomerPaymentSummary(value: unknown): value is CustomerPaymentSummary {
   return isRecord(value)
     && typeof value.id === "string"
     && typeof value.orderId === "string"
+    && isCustomerPaymentProvider(value.provider)
     && isCustomerPaymentStatus(value.status)
     && typeof value.grossAmount === "number"
     && (value.paymentType === null || typeof value.paymentType === "string")
@@ -151,6 +158,52 @@ function ReservationStatus({ status }: { status: CustomerReservationStatus }) {
   return <StatusBadge tone={info.tone}>{info.label}</StatusBadge>;
 }
 
+function ReservationCancelButton({
+  reservationId,
+  reservationCode,
+  onCancelled,
+}: {
+  reservationId: string;
+  reservationCode: string;
+  onCancelled: () => void;
+}) {
+  const [working, setWorking] = useState(false);
+  const [error, setError] = useState("");
+
+  async function cancelReservation() {
+    if (!window.confirm(`Batalkan reservasi ${reservationCode}? Pembayaran yang belum lunas juga akan dibatalkan.`)) return;
+    setWorking(true);
+    setError("");
+    try {
+      const response = await fetch(
+        `/api/hotel/reservations/${encodeURIComponent(reservationId)}/cancel`,
+        { method: "POST" },
+      );
+      const payload: unknown = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(getApiError(payload, response.status));
+      onCancelled();
+    } catch (requestError) {
+      setError(requestError instanceof Error ? requestError.message : "Reservasi belum dapat dibatalkan.");
+    } finally {
+      setWorking(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-1">
+      <button
+        type="button"
+        onClick={() => void cancelReservation()}
+        disabled={working}
+        className="inline-flex min-h-11 items-center rounded-md border border-[#E8C9C4] px-4 text-sm font-semibold text-[#783B32] hover:bg-[#FDF3F1] disabled:cursor-wait disabled:opacity-60"
+      >
+        {working ? "Membatalkan..." : "Batalkan booking"}
+      </button>
+      {error && <p role="alert" className="max-w-xs text-xs leading-5 text-[#783B32]">{error}</p>}
+    </div>
+  );
+}
+
 export function CustomerReservationList() {
   const [state, setState] = useState<RequestState<CustomerReservationSummary[]>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -239,13 +292,22 @@ export function CustomerReservationList() {
             <p className="text-xs text-taupe">
               {reservation.adults} dewasa{reservation.children > 0 ? `, ${reservation.children} anak` : ""}
             </p>
-            <Link
-              href={`/reservations/${encodeURIComponent(reservation.id)}`}
-              aria-label={`Lihat detail reservasi ${reservation.code}`}
-              className="inline-flex min-h-11 items-center rounded-md border border-[#D8CEBF] px-4 text-sm font-semibold text-forest hover:bg-[#FAF7F0]"
-            >
-              Lihat detail
-            </Link>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                href={`/reservations/${encodeURIComponent(reservation.id)}`}
+                aria-label={`Lihat detail reservasi ${reservation.code}`}
+                className="inline-flex min-h-11 items-center rounded-md border border-[#D8CEBF] px-4 text-sm font-semibold text-forest hover:bg-[#FAF7F0]"
+              >
+                Lihat detail
+              </Link>
+              {(reservation.status === "PENDING" || reservation.status === "CONFIRMED") && (
+                <ReservationCancelButton
+                  reservationId={reservation.id}
+                  reservationCode={reservation.code}
+                  onCancelled={() => setAttempt((value) => value + 1)}
+                />
+              )}
+            </div>
           </div>
         </article>
       ))}
@@ -256,9 +318,11 @@ export function CustomerReservationList() {
 export function CustomerReservationDetail({
   reservationId,
   isGuest = false,
+  bankTransferDetails,
 }: {
   reservationId: string;
   isGuest?: boolean;
+  bankTransferDetails: BankTransferDetails | null;
 }) {
   const [state, setState] = useState<RequestState<CustomerReservationDetail>>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
@@ -311,6 +375,13 @@ export function CustomerReservationDetail({
         <ArrowLeft size={16} aria-hidden="true" />
         {backLabel}
       </Link>
+      {(reservation.status === "PENDING" || reservation.status === "CONFIRMED") && (
+        <ReservationCancelButton
+          reservationId={reservation.id}
+          reservationCode={reservation.code}
+          onCancelled={() => setAttempt((value) => value + 1)}
+        />
+      )}
       <section className="rounded-3xl border border-[#E3DACD] bg-white p-5 shadow-[0_12px_32px_rgba(51,44,37,0.05)] sm:p-8">
         <div className="flex flex-col gap-4 border-b border-[#EEE8DE] pb-5 sm:flex-row sm:items-start sm:justify-between">
           <div>
@@ -366,10 +437,12 @@ export function CustomerReservationDetail({
         reservationId={reservation.id}
         reservationCode={reservation.code}
         reservationStatus={reservation.status}
+        totalAmount={reservation.totalAmount}
         roomLabel={reservation.room
           ? `${reservation.room.roomType.name} - Kamar ${reservation.room.roomNumber}`
           : "Informasi kamar belum tersedia"}
         payments={reservation.payments}
+        bankTransferDetails={bankTransferDetails}
         onStatusUpdated={() => setAttempt((value) => value + 1)}
       />
     </div>

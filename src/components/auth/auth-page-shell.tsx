@@ -19,7 +19,7 @@ export function AuthPageShell({ eyebrow, title, description, asideDescription, c
             <span className="grid h-10 w-10 place-items-center rounded-full bg-forest text-white">
               <Hotel size={18} aria-hidden="true" />
             </span>
-            <span className="text-sm font-bold tracking-[0.12em] text-espresso">VELORA</span>
+            <span className="text-sm font-bold tracking-[0.12em] text-espresso">ZIFI</span>
           </Link>
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-forest hover:bg-white">
             <ArrowLeft size={16} aria-hidden="true" />
@@ -41,7 +41,7 @@ export function AuthPageShell({ eyebrow, title, description, asideDescription, c
               {asideDescription}
             </p>
           </div>
-          <p className="relative text-xs tracking-wide text-[#D5DFD9]">VELORA · HOSPITALITY</p>
+          <p className="relative text-xs tracking-wide text-[#D5DFD9]">ZIFI · HOSPITALITY</p>
         </aside>
 
         <section className="mx-auto w-full max-w-md rounded-3xl border border-[#E3DACD] bg-white p-6 shadow-[0_20px_55px_rgba(51,44,37,0.08)] sm:p-9">
@@ -53,7 +53,7 @@ export function AuthPageShell({ eyebrow, title, description, asideDescription, c
       </main>
 
       <footer className="mx-auto flex w-full max-w-7xl flex-col gap-1 border-t border-[#E3DACD] px-5 py-5 text-xs text-taupe sm:flex-row sm:items-center sm:justify-between sm:px-8">
-        <p>VELORA · Modern Boutique Hotel</p>
+        <p>ZIFI · Modern Boutique Hotel</p>
         <p>Gunakan akun Anda untuk melanjutkan.</p>
       </footer>
     </div>

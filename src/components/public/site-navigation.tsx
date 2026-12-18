@@ -55,12 +55,12 @@ export function SiteNavigation({
   return (
     <header className="sticky top-0 z-40 border-b border-[#E3DACD] bg-ivory/95 shadow-[0_4px_18px_rgba(51,44,37,0.04)] backdrop-blur">
       <div className="mx-auto flex min-h-[72px] max-w-7xl items-center justify-between gap-3 px-5 sm:px-8">
-        <Link href="/" aria-label="VELORA - beranda" className="inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg">
+        <Link href="/" aria-label="ZIFI - beranda" className="inline-flex min-h-11 shrink-0 items-center gap-3 rounded-lg">
           <span className="grid h-10 w-10 place-items-center rounded-full bg-forest text-white shadow-sm">
             <Hotel size={18} aria-hidden="true" />
           </span>
           <span>
-            <span className="block text-sm font-bold tracking-[0.12em] text-espresso">VELORA</span>
+            <span className="block text-sm font-bold tracking-[0.12em] text-espresso">ZIFI</span>
             <span className="hidden text-[10px] font-medium uppercase tracking-[0.16em] text-taupe sm:block">
               Modern boutique stay
             </span>

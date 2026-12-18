@@ -103,18 +103,17 @@ export const reservationStatusSchema = z.object({
 export const paymentCreateSchema = z.object({
   reservationId: z.string().min(1),
   provider: z.enum(["CASH", "CARD", "TRANSFER"]),
-  grossAmount: z.coerce.number().positive(),
   paymentType: z.string().trim().max(100).optional(),
-});
+}).strict();
 
 export const customerPaymentCreateSchema = z.object({
   reservationId: z.string().min(1),
   provider: z.enum(["CASH", "CARD", "TRANSFER"]),
   paymentType: z.string().trim().max(100).optional(),
-});
+}).strict();
 
 export const paymentStatusSchema = z.object({
-  status: z.enum(["PENDING", "SETTLEMENT", "CAPTURE", "DENY", "EXPIRE", "CANCEL", "REFUND", "FAILED"]),
+  status: z.enum(["PENDING", "SETTLEMENT", "CAPTURE", "DENY", "CANCEL", "REFUND", "FAILED"]),
 });
 
 export const housekeepingSchema = z.object({

@@ -29,7 +29,7 @@ export default async function FacilitiesPage() {
               <div className="p-6">
               <span className="grid h-11 w-11 place-items-center rounded-lg bg-champagne text-forest"><Icon size={20} /></span>
               <h2 className="mt-4 text-xl font-semibold">{facility.name}</h2>
-              <p className="mt-2 text-sm text-taupe">Fasilitas tersedia untuk tamu VELORA.</p>
+              <p className="mt-2 text-sm text-taupe">Fasilitas tersedia untuk tamu ZIFI.</p>
               </div>
             </article>
             );

@@ -7,13 +7,16 @@ import type {
   CustomerPaymentStatus,
   CustomerPaymentSummary,
 } from "@/src/lib/hotel/customer-reservations";
+import type { BankTransferDetails } from "@/src/lib/payments/bank-transfer";
 
 type Props = {
   reservationId: string;
   reservationCode: string;
   reservationStatus: string;
+  totalAmount: number;
   roomLabel: string;
   payments: CustomerPaymentSummary[];
+  bankTransferDetails: BankTransferDetails | null;
   onStatusUpdated: () => void;
 };
 
@@ -57,8 +60,10 @@ export function CustomerPaymentPanel({
   reservationId,
   reservationCode,
   reservationStatus,
+  totalAmount,
   roomLabel,
   payments,
+  bankTransferDetails,
   onStatusUpdated,
 }: Props) {
   const [provider, setProvider] = useState<ManualProvider>("CASH");
@@ -68,6 +73,12 @@ export function CustomerPaymentPanel({
   const requestInFlight = useRef(false);
   const latestPayment = payments[0];
   const canPay = reservationStatus === "PENDING";
+  const pendingTransferPayment = latestPayment?.provider === "TRANSFER" && latestPayment.status === "PENDING";
+  const showTransferDetails = canPay && (
+    pendingTransferPayment
+    || (latestPayment?.status !== "PENDING" && provider === "TRANSFER")
+  );
+  const transferAmount = pendingTransferPayment ? latestPayment.grossAmount : totalAmount;
 
   async function startPayment() {
     if (requestInFlight.current) return;
@@ -187,12 +198,43 @@ export function CustomerPaymentPanel({
           <button
             type="button"
             onClick={() => void startPayment()}
-            disabled={working}
+            disabled={working || (provider === "TRANSFER" && !bankTransferDetails)}
             className="min-h-11 rounded-md bg-forest px-5 text-sm font-semibold text-white hover:bg-[#1D3D32] disabled:cursor-wait disabled:opacity-60"
           >
-            {working ? "Mencatat..." : "Catat pembayaran"}
+            {working ? "Mencatat..." : provider === "TRANSFER" ? "Lanjutkan transfer" : "Catat pembayaran"}
           </button>
         </div>
+      )}
+
+      {showTransferDetails && (
+        <aside aria-label="Instruksi transfer bank" className="mt-5 rounded-2xl border border-[#D8CEBF] bg-[#FAF7F0] p-4 sm:p-5">
+          <p className="text-sm font-semibold text-espresso">Transfer Bank {bankTransferDetails?.bankName ?? ""}</p>
+          {bankTransferDetails ? (
+            <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
+              <div>
+                <dt className="text-taupe">Nama pemilik rekening</dt>
+                <dd className="mt-1 font-semibold text-espresso">{bankTransferDetails.accountName}</dd>
+              </div>
+              <div>
+                <dt className="text-taupe">Nomor rekening</dt>
+                <dd className="mt-1 select-all font-mono text-lg font-semibold tracking-wide text-espresso">
+                  {bankTransferDetails.accountNumber}
+                </dd>
+              </div>
+              <div>
+                <dt className="text-taupe">Jumlah transfer</dt>
+                <dd className="mt-1 font-semibold text-espresso">{formatMoney(transferAmount)}</dd>
+              </div>
+            </dl>
+          ) : (
+            <p role="alert" className="mt-2 text-sm text-[#783B32]">
+              Informasi rekening transfer belum tersedia. Silakan hubungi hotel.
+            </p>
+          )}
+          <p className="mt-3 text-xs leading-5 text-taupe">
+            Pastikan jumlah transfer sesuai total reservasi. Status pembayaran tetap menunggu verifikasi dana; reservasi dikonfirmasi setelah pembayaran diverifikasi.
+          </p>
+        </aside>
       )}
 
       {printingPayment && (

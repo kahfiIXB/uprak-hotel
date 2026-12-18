@@ -23,9 +23,12 @@ export type CustomerPaymentStatus =
   | "REFUND"
   | "FAILED";
 
+export type CustomerPaymentProvider = "MIDTRANS" | "CASH" | "CARD" | "TRANSFER";
+
 export type CustomerPaymentSummary = {
   id: string;
   orderId: string;
+  provider: CustomerPaymentProvider;
   status: CustomerPaymentStatus;
   grossAmount: number;
   paymentType: string | null;

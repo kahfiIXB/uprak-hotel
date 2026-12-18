@@ -59,7 +59,7 @@ export function DashboardHeader({ name, role }: DashboardHeaderProps) {
               Panel operasional
             </p>
             <p className="truncate text-sm font-semibold text-espresso sm:text-base">
-              {currentItem?.label ?? "VELORA"}
+              {currentItem?.label ?? "ZIFI"}
             </p>
           </div>
         </div>

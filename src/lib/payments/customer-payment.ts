@@ -54,12 +54,19 @@ export async function startManualReservationPayment(
     const existing = await tx.payment.findFirst({
       where: {
         reservationId: reservation.id,
-        provider: { in: ["CASH", "CARD", "TRANSFER"] },
         status: "PENDING",
       },
       orderBy: { createdAt: "desc" },
     });
-    if (existing) return existing;
+    if (existing) {
+      if (existing.provider !== provider) {
+        throw new CustomerPaymentError(
+          "Masih ada pembayaran tertunda dengan metode lain. Selesaikan atau batalkan pembayaran tersebut terlebih dahulu.",
+          409,
+        );
+      }
+      return existing;
+    }
 
     const payment = await tx.payment.create({
       data: {

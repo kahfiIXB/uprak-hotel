@@ -22,7 +22,7 @@ export function DashboardSidebar({ role }: DashboardSidebarProps) {
           <Hotel size={20} aria-hidden="true" />
         </span>
         <div>
-          <p className="font-semibold tracking-wide">VELORA</p>
+          <p className="font-semibold tracking-wide">ZIFI</p>
           <p className="text-xs text-[#C9D7D1]">Panel operasional</p>
         </div>
       </Link>

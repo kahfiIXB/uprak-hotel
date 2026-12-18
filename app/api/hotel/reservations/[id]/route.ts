@@ -31,6 +31,7 @@ const customerReservationDetailSelect = {
     select: {
       id: true,
       orderId: true,
+      provider: true,
       status: true,
       grossAmount: true,
       paymentType: true,
@@ -72,6 +73,16 @@ const allowedStatusTransitions: Record<ReservationStatus, ReservationStatus[]> =
   NO_SHOW: [],
 };
 
+async function hasUnrefundedSettledPayment(tx: Prisma.TransactionClient, reservationId: string) {
+  return Boolean(await tx.payment.findFirst({
+    where: {
+      reservationId,
+      status: { in: ["SETTLEMENT", "CAPTURE"] },
+    },
+    select: { id: true },
+  }));
+}
+
 export async function PATCH(request: NextRequest, context: { params: Promise<{ id: string }> }) {
   const auth = await requireApiRole(["ADMIN", "MANAGER", "STAFF"]);
   if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
@@ -80,16 +91,35 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
   const parsed = reservationStatusSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) return Response.json({ error: "Status reservasi tidak valid" }, { status: 400 });
   const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM Reservation WHERE id = ${id} FOR UPDATE`);
     const before = await tx.reservation.findUnique({ where: { id } });
-    if (!before) throw new Error("Reservasi tidak ditemukan");
+    if (!before) return { ok: false as const, reason: "not_found" as const };
     if (
       before.status !== parsed.data.status &&
       !allowedStatusTransitions[before.status].includes(parsed.data.status)
     ) {
-      return { ok: false as const };
+      return { ok: false as const, reason: "invalid_transition" as const };
     }
     if (before.status === parsed.data.status) {
       return { ok: true as const, reservation: before };
+    }
+    if (before.roomId) {
+      await tx.$queryRaw(Prisma.sql`SELECT id FROM Room WHERE id = ${before.roomId} FOR UPDATE`);
+    }
+    if (
+      parsed.data.status === "CANCELLED" &&
+      await hasUnrefundedSettledPayment(tx, id)
+    ) {
+      return { ok: false as const, reason: "payment_not_refunded" as const };
+    }
+    if (parsed.data.status === "CHECKED_IN" && before.roomId) {
+      const room = await tx.room.findUnique({
+        where: { id: before.roomId },
+        select: { status: true },
+      });
+      if (!room || room.status !== "AVAILABLE") {
+        return { ok: false as const, reason: "room_unavailable" as const };
+      }
     }
     const reservation = await tx.reservation.update({
       where: { id },
@@ -98,6 +128,45 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
         cancelledAt: parsed.data.status === "CANCELLED" ? new Date() : before.cancelledAt,
       },
     });
+    if (before.roomId && parsed.data.status === "CHECKED_IN") {
+      await tx.room.update({
+        where: { id: before.roomId },
+        data: { status: "OCCUPIED" },
+      });
+    } else if (before.roomId && parsed.data.status === "CHECKED_OUT") {
+      const room = await tx.room.findUnique({
+        where: { id: before.roomId },
+        select: { status: true },
+      });
+      if (room && (room.status === "AVAILABLE" || room.status === "OCCUPIED")) {
+        await tx.room.update({
+          where: { id: before.roomId },
+          data: { status: "CLEANING" },
+        });
+        const activeTask = await tx.housekeeping.findFirst({
+          where: { roomId: before.roomId, status: { in: ["PENDING", "IN_PROGRESS"] } },
+          select: { id: true },
+        });
+        if (!activeTask) {
+          const task = await tx.housekeeping.create({
+            data: {
+              roomId: before.roomId,
+              status: "PENDING",
+            },
+          });
+          await tx.auditLog.create({
+            data: {
+              actorId: auth.session.sub,
+              reservationId: id,
+              action: "CREATE",
+              entityType: "Housekeeping",
+              entityId: task.id,
+              after: JSON.stringify({ roomId: before.roomId, status: task.status, reason: "CHECK_OUT" }),
+            },
+          });
+        }
+      }
+    }
     await tx.auditLog.create({
       data: {
         actorId: auth.session.sub,
@@ -110,9 +179,17 @@ export async function PATCH(request: NextRequest, context: { params: Promise<{ i
       },
     });
     return { ok: true as const, reservation };
-  });
+  }, { isolationLevel: "Serializable", timeout: 10000 });
   if (!result.ok) {
-    return Response.json({ error: "Transisi status reservasi tidak valid" }, { status: 409 });
+      const notFound = result.reason === "not_found";
+      return Response.json(
+        { error: notFound ? "Reservasi tidak ditemukan" : result.reason === "payment_not_refunded"
+          ? "Pembayaran lunas harus dikembalikan sebelum reservasi dibatalkan"
+          : result.reason === "room_unavailable"
+            ? "Kamar tidak tersedia untuk proses check-in"
+          : "Transisi status reservasi tidak valid" },
+        { status: notFound ? 404 : 409 },
+      );
   }
   return Response.json(result.reservation);
 }
@@ -170,9 +247,17 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
   if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
   if (!isSameOrigin(request)) return Response.json({ error: "Permintaan tidak valid" }, { status: 403 });
   const { id } = await context.params;
-  return Response.json(await prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
+    await tx.$queryRaw(Prisma.sql`SELECT id FROM Reservation WHERE id = ${id} FOR UPDATE`);
     const before = await tx.reservation.findUnique({ where: { id } });
-    if (!before) throw new Error("Reservasi tidak ditemukan");
+    if (!before) return { ok: false as const, reason: "not_found" as const };
+    if (before.status === "CANCELLED") return { ok: true as const, reservation: before };
+    if (!allowedStatusTransitions[before.status].includes("CANCELLED")) {
+      return { ok: false as const, reason: "invalid_transition" as const };
+    }
+    if (await hasUnrefundedSettledPayment(tx, id)) {
+      return { ok: false as const, reason: "payment_not_refunded" as const };
+    }
     const reservation = await tx.reservation.update({
       where: { id },
       data: { status: "CANCELLED", cancelledAt: new Date() },
@@ -188,6 +273,16 @@ export async function DELETE(request: NextRequest, context: { params: Promise<{ 
         after: JSON.stringify({ status: "CANCELLED" }),
       },
     });
-    return reservation;
-  }));
+    return { ok: true as const, reservation };
+  }, { isolationLevel: "Serializable", timeout: 10000 });
+  if (!result.ok) {
+    const notFound = result.reason === "not_found";
+    return Response.json(
+      { error: notFound ? "Reservasi tidak ditemukan" : result.reason === "payment_not_refunded"
+        ? "Pembayaran lunas harus dikembalikan sebelum reservasi dibatalkan"
+        : "Reservasi tidak dapat dibatalkan pada status ini" },
+      { status: notFound ? 404 : 409 },
+    );
+  }
+  return Response.json(result.reservation);
 }

@@ -8,8 +8,8 @@ const plusJakartaSans = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "VELORA | Modern Boutique Hotel",
-  description: "Temukan kamar, kelola reservasi, dan rencanakan masa inap Anda bersama VELORA.",
+  title: "ZIFI | Modern Boutique Hotel",
+  description: "Temukan kamar, kelola reservasi, dan rencanakan masa inap Anda bersama ZIFI.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

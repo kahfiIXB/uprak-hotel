@@ -270,55 +270,78 @@ async function runTests() {
   const amount = Number(reservation.totalAmount);
   expectStatus("Client-supplied payment amount rejected", await call("/api/hotel/payments", {
     method: "POST", cookie: sessions.STAFF,
-    body: { reservationId: reservation.id, provider: "MIDTRANS", grossAmount: amount + 1 },
+    body: { reservationId: reservation.id, provider: "CASH", grossAmount: amount + 1 },
   }), 400);
+  expectStatus("Payment creation requires same origin", await call("/api/hotel/payments", {
+    method: "POST", cookie: sessions.STAFF, origin: false,
+    body: { reservationId: reservation.id, provider: "CASH" },
+  }), 403);
   const paymentResult = await call("/api/hotel/payments", {
     method: "POST", cookie: sessions.STAFF,
-    body: { reservationId: reservation.id, provider: "MIDTRANS", grossAmount: amount },
+    body: { reservationId: reservation.id, provider: "CASH" },
   });
-  expectStatus("Mock Midtrans payment created", paymentResult, 201);
+  expectStatus("Manual payment created", paymentResult, 201);
   const payment = paymentResult.data;
   fixture.payments.push(payment.id);
-  check("Mock Snap result clearly marked", payment.mock === true && payment.snapToken.startsWith("mock_snap_"));
-  expectStatus("Direct payment status mutation rejected", await call(`/api/hotel/payments/${payment.id}`, {
-    method: "PATCH", cookie: sessions.ADMIN, body: { status: "SETTLEMENT" },
-  }), 405);
-  const notification = {
-    order_id: payment.orderId,
-    status_code: "200",
-    gross_amount: String(payment.grossAmount),
-    signature_key: "mock_signature",
-    transaction_id: `stage8-${tag}-txn`,
-    transaction_status: "settlement",
-    fraud_status: "accept",
-  };
-  expectStatus("Invalid webhook signature rejected", await call("/api/midtrans/notification", {
-    method: "POST", body: { ...notification, signature_key: "invalid" },
-  }), 403);
-  expectStatus("Mock settlement notification processed", await call("/api/midtrans/notification", {
-    method: "POST", body: notification,
-  }), 200);
-  expectStatus("Duplicate settlement is idempotent", await call("/api/midtrans/notification", {
-    method: "POST", body: notification,
-  }), 200);
-  expectStatus("Mock status endpoint", await call(`/api/midtrans/status/${encodeURIComponent(payment.orderId)}`, {
+  check("Payment amount comes from reservation", Number(payment.grossAmount) === amount);
+  const duplicatePayment = await call("/api/hotel/payments", {
     method: "POST", cookie: sessions.STAFF,
-  }), 200);
-  await call("/api/midtrans/notification", {
-    method: "POST", body: { ...notification, status_code: "201", transaction_status: "pending" },
+    body: { reservationId: reservation.id, provider: "CASH" },
   });
+  expectStatus("Duplicate pending payment is idempotent", duplicatePayment, 200);
+  check("Duplicate request reuses the same payment", duplicatePayment.data.id === payment.id);
+  expectStatus("Cannot change a pending payment method", await call("/api/hotel/payments", {
+    method: "POST", cookie: sessions.STAFF,
+    body: { reservationId: reservation.id, provider: "TRANSFER" },
+  }), 409);
+  expectStatus("Cross-origin payment update denied", await call(`/api/hotel/payments/${payment.id}`, {
+    method: "PATCH", cookie: sessions.ADMIN, origin: false, body: { status: "SETTLEMENT" },
+  }), 403);
+  expectStatus("Staff confirms manual settlement", await call(`/api/hotel/payments/${payment.id}`, {
+    method: "PATCH", cookie: sessions.ADMIN, body: { status: "SETTLEMENT" },
+  }), 200);
+  expectStatus("Settled payment cannot be downgraded", await call(`/api/hotel/payments/${payment.id}`, {
+    method: "PATCH", cookie: sessions.ADMIN, body: { status: "PENDING" },
+  }), 409);
   const paymentState = await prisma.payment.findUnique({ where: { id: payment.id } });
-  check("Stale notification does not downgrade settlement", paymentState?.status === "SETTLEMENT");
-  check("Duplicate notification does not duplicate history", await prisma.paymentStatusHistory.count({ where: { paymentId: payment.id } }) === 2);
+  check("Settlement remains unchanged after rejected downgrade", paymentState?.status === "SETTLEMENT");
+  check("Payment history records creation and settlement", await prisma.paymentStatusHistory.count({ where: { paymentId: payment.id } }) === 2);
+  expectStatus("Paid reservation cannot be cancelled before refund", await call(`/api/hotel/reservations/${reservation.id}`, {
+    method: "DELETE", cookie: sessions.STAFF,
+  }), 409);
+  expectStatus("Paid reservation status cancellation denied", await call(`/api/hotel/reservations/${reservation.id}`, {
+    method: "PATCH", cookie: sessions.STAFF, body: { status: "CANCELLED" },
+  }), 409);
   expectStatus("Confirmed reservation check-in", await call(`/api/hotel/reservations/${reservation.id}`, {
     method: "PATCH", cookie: sessions.STAFF, body: { status: "CHECKED_IN" },
   }), 200);
+  check("Check-in marks room occupied", (await prisma.room.findUnique({
+    where: { id: roomA.id },
+  }))?.status === "OCCUPIED");
   expectStatus("Checked-in reservation check-out", await call(`/api/hotel/reservations/${reservation.id}`, {
     method: "PATCH", cookie: sessions.STAFF, body: { status: "CHECKED_OUT" },
   }), 200);
+  check("Check-out marks room cleaning", (await prisma.room.findUnique({
+    where: { id: roomA.id },
+  }))?.status === "CLEANING");
+  check("Check-out creates housekeeping task", await prisma.housekeeping.count({
+    where: { roomId: roomA.id, status: "PENDING" },
+  }) === 1);
   expectStatus("Checked-out reservation cannot be cancelled", await call(`/api/hotel/reservations/${reservation.id}`, {
     method: "PATCH", cookie: sessions.STAFF, body: { status: "CANCELLED" },
   }), 409);
+  expectStatus("Refund records without changing completed stay", await call(`/api/hotel/payments/${payment.id}`, {
+    method: "PATCH", cookie: sessions.ADMIN, body: { status: "REFUND" },
+  }), 200);
+  expectStatus("Refunded payment cannot be reopened", await call(`/api/hotel/payments/${payment.id}`, {
+    method: "PATCH", cookie: sessions.ADMIN, body: { status: "PENDING" },
+  }), 409);
+  const refunded = await prisma.payment.findUnique({
+    where: { id: payment.id },
+    include: { reservation: true },
+  });
+  check("Refund preserves checked-out reservation state", refunded?.status === "REFUND" && refunded.reservation.status === "CHECKED_OUT");
+  check("Payment history records refund", await prisma.paymentStatusHistory.count({ where: { paymentId: payment.id } }) === 3);
 
   const laterCheckIn = new Date(checkOut.getTime() + 3 * 86400000);
   const secondBooking = await call("/api/hotel/reservations", {
@@ -327,29 +350,68 @@ async function runTests() {
   });
   expectStatus("Second room booking", secondBooking, 201);
   fixture.reservations.push(secondBooking.data.id);
-  const secondPayment = await call("/api/hotel/payments", {
+  const deniedPayment = await call("/api/hotel/payments", {
     method: "POST", cookie: sessions.MANAGER,
-    body: { reservationId: secondBooking.data.id, provider: "MIDTRANS", grossAmount: Number(secondBooking.data.totalAmount) },
+    body: { reservationId: secondBooking.data.id, provider: "TRANSFER" },
   });
-  expectStatus("Second mock payment", secondPayment, 201);
-  fixture.payments.push(secondPayment.data.id);
-  const expiry = await call("/api/midtrans/notification", {
-    method: "POST",
-    body: {
-      order_id: secondPayment.data.orderId,
-      status_code: "201",
-      gross_amount: String(secondPayment.data.grossAmount),
-      signature_key: "mock_signature",
-      transaction_id: `stage8-${tag}-expired`,
-      transaction_status: "expire",
-    },
+  expectStatus("Second manual payment", deniedPayment, 201);
+  fixture.payments.push(deniedPayment.data.id);
+  expectStatus("Denied payment can be retried", await call(`/api/hotel/payments/${deniedPayment.data.id}`, {
+    method: "PATCH", cookie: sessions.MANAGER, body: { status: "DENY" },
+  }), 200);
+  check("Denied payment leaves reservation pending", (await prisma.reservation.findUnique({
+    where: { id: secondBooking.data.id },
+  }))?.status === "PENDING");
+  const retryPayment = await call("/api/hotel/payments", {
+    method: "POST", cookie: sessions.MANAGER,
+    body: { reservationId: secondBooking.data.id, provider: "CARD" },
   });
-  expectStatus("Expire notification processed", expiry, 200);
-  const expiredState = await prisma.payment.findUnique({
-    where: { id: secondPayment.data.id },
+  expectStatus("Retry uses a new payment method", retryPayment, 201);
+  fixture.payments.push(retryPayment.data.id);
+  expectStatus("Pending payment cancellation", await call(`/api/hotel/payments/${retryPayment.data.id}`, {
+    method: "PATCH", cookie: sessions.MANAGER, body: { status: "CANCEL" },
+  }), 200);
+  const cancelledState = await prisma.payment.findUnique({
+    where: { id: retryPayment.data.id },
     include: { reservation: true },
   });
-  check("Expiry cancels reservation", expiredState?.status === "EXPIRE" && expiredState.reservation.status === "CANCELLED");
+  check("Cancelled payment cancels pending reservation", cancelledState?.status === "CANCEL" && cancelledState.reservation.status === "CANCELLED");
+  const customerCancellableBooking = await call("/api/hotel/reservations", {
+    method: "POST", cookie: sessions.MANAGER,
+    body: { ...booking, roomId: roomB.id, checkIn: laterCheckIn.toISOString(), checkOut: new Date(laterCheckIn.getTime() + 86400000).toISOString() },
+  });
+  expectStatus("Customer cancellation fixture booking", customerCancellableBooking, 201);
+  fixture.reservations.push(customerCancellableBooking.data.id);
+  const customerCancellablePayment = await call("/api/hotel/payments", {
+    method: "POST", cookie: sessions.MANAGER,
+    body: { reservationId: customerCancellableBooking.data.id, provider: "TRANSFER" },
+  });
+  expectStatus("Customer cancellation fixture pending payment", customerCancellablePayment, 201);
+  fixture.payments.push(customerCancellablePayment.data.id);
+  expectStatus("Staff cannot use customer cancellation endpoint", await call(
+    `/api/hotel/reservations/${customerCancellableBooking.data.id}/cancel`,
+    { method: "POST", cookie: sessions.STAFF },
+  ), 403);
+  expectStatus("Customer cancellation requires same origin", await call(
+    `/api/hotel/reservations/${customerCancellableBooking.data.id}/cancel`,
+    { method: "POST", cookie: sessions.CUSTOMER, origin: false },
+  ), 403);
+  expectStatus("Reservation owner can cancel booking", await call(
+    `/api/hotel/reservations/${customerCancellableBooking.data.id}/cancel`,
+    { method: "POST", cookie: sessions.CUSTOMER },
+  ), 200);
+  expectStatus("Repeated customer cancellation is idempotent", await call(
+    `/api/hotel/reservations/${customerCancellableBooking.data.id}/cancel`,
+    { method: "POST", cookie: sessions.CUSTOMER },
+  ), 200);
+  const customerCancelled = await prisma.reservation.findUnique({
+    where: { id: customerCancellableBooking.data.id },
+    include: { payments: true },
+  });
+  check("Customer cancellation releases reservation and pending payment", customerCancelled?.status === "CANCELLED" && customerCancelled.payments[0]?.status === "CANCEL");
+  check("Customer cancellation creates audit record", await prisma.auditLog.count({
+    where: { reservationId: customerCancellableBooking.data.id, action: "CUSTOMER_CANCEL_RESERVATION" },
+  }) === 1);
   expectStatus("Cancelled reservation cannot check in", await call(`/api/hotel/reservations/${secondBooking.data.id}`, {
     method: "PATCH", cookie: sessions.STAFF, body: { status: "CHECKED_IN" },
   }), 409);
@@ -390,7 +452,14 @@ async function cleanFixtures() {
       ],
     },
   });
-  await prisma.housekeeping.deleteMany({ where: { id: { in: fixture.housekeeping } } });
+  await prisma.housekeeping.deleteMany({
+    where: {
+      OR: [
+        { id: { in: fixture.housekeeping } },
+        { roomId: { in: fixture.rooms } },
+      ],
+    },
+  });
   await prisma.payment.deleteMany({ where: { id: { in: fixture.payments } } });
   await prisma.reservation.deleteMany({ where: { id: { in: fixture.reservations } } });
   await prisma.customer.deleteMany({ where: { id: { in: fixture.customers } } });

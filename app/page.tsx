@@ -23,7 +23,7 @@ export default async function Home() {
           <div
             aria-hidden="true"
             className="absolute inset-0 bg-cover bg-[center_55%]"
-            style={{ backgroundImage: "url('/images/velora-hero.webp')" }}
+            style={{ backgroundImage: "url('/images/zifi-hotel-hero.webp')" }}
           />
           <div
             aria-hidden="true"
@@ -33,21 +33,21 @@ export default async function Home() {
           <div className="relative mx-auto w-full max-w-7xl px-5 py-16 sm:px-8 sm:py-20">
             <div className="max-w-3xl">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#E7D8C3] sm:text-sm">
-                VELORA · Modern Boutique Hotel
+                ZIFI · Modern Boutique Hotel
               </p>
               <h1 className="mt-4 max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-white sm:text-5xl lg:text-6xl">
                 Ruang nyaman untuk perjalanan Anda.
               </h1>
               <p className="mt-4 max-w-xl text-base leading-7 text-white/85 sm:text-lg">
-                Jelajahi pilihan kamar dan informasi VELORA untuk rencana menginap Anda.
+                Jelajahi pilihan kamar dan informasi ZIFI untuk rencana menginap Anda.
               </p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <Link href="/rooms" className="inline-flex min-h-12 items-center gap-2 rounded-md bg-[#25483B] px-5 text-sm font-semibold text-white transition hover:bg-[#1D3D32]">
                   Jelajahi kamar
                   <ArrowRight size={16} aria-hidden="true" />
                 </Link>
-                <Link href="#about-velora" className="inline-flex min-h-12 items-center rounded-md border border-white/60 px-5 text-sm font-semibold text-white transition hover:bg-white/10">
-                  Tentang VELORA
+                <Link href="#about-zifi-hotel" className="inline-flex min-h-12 items-center rounded-md border border-white/60 px-5 text-sm font-semibold text-white transition hover:bg-white/10">
+                  Tentang ZIFI
                 </Link>
               </div>
             </div>
@@ -103,17 +103,17 @@ export default async function Home() {
             )}
           </div>
         </section>
-        <section id="about-velora" aria-labelledby="about-velora-title" className="border-t border-[#E7DECF] bg-[#FBF8F2] py-12 sm:py-16">
+        <section id="about-zifi-hotel" aria-labelledby="about-zifi-hotel-title" className="border-t border-[#E7DECF] bg-[#FBF8F2] py-12 sm:py-16">
           <div className="mx-auto grid max-w-7xl gap-7 px-5 sm:px-8 lg:grid-cols-[0.9fr_1.1fr] lg:items-center lg:gap-14">
             <div>
-              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#80603D]">Tentang VELORA</p>
-              <h2 id="about-velora-title" className="mt-2 text-2xl font-semibold tracking-tight text-espresso sm:text-3xl">
-                Kenali VELORA dan rencanakan masa inap Anda.
+              <p className="text-sm font-semibold uppercase tracking-[0.18em] text-[#80603D]">Tentang ZIFI</p>
+              <h2 id="about-zifi-hotel-title" className="mt-2 text-2xl font-semibold tracking-tight text-espresso sm:text-3xl">
+                Kenali ZIFI dan rencanakan masa inap Anda.
               </h2>
             </div>
             <div className="rounded-2xl border border-[#E3DACD] bg-white p-6 shadow-[0_12px_32px_rgba(51,44,37,0.05)] sm:p-8">
               <p className="text-sm leading-7 text-taupe sm:text-base">
-                VELORA mengusung konsep Modern Boutique Hotel. Jelajahi tipe kamar dan fasilitas yang tersedia untuk membantu Anda merencanakan masa inap sebelum melakukan reservasi.
+                ZIFI mengusung konsep Modern Boutique Hotel. Jelajahi tipe kamar dan fasilitas yang tersedia untuk membantu Anda merencanakan masa inap sebelum melakukan reservasi.
               </p>
               <Link href="/facilities" className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md font-semibold text-forest hover:underline">
                 Kenali fasilitas

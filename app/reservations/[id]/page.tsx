@@ -4,6 +4,7 @@ import { SiteHeader } from "@/src/components/public/site-header";
 import { SiteFooter } from "@/src/components/public/site-footer";
 import { CustomerReservationDetail } from "@/src/components/customer-reservations";
 import { hasGuestReservationAccess } from "@/src/lib/hotel/guest-reservation-access";
+import { getBankTransferDetails } from "@/src/lib/payments/bank-transfer";
 
 export const instant = false;
 
@@ -30,7 +31,12 @@ export default async function ReservationDetailPage({
               : "Informasi reservasi yang terhubung dengan akun Anda."}
           </p>
         </header>
-        <CustomerReservationDetail key={id} reservationId={id} isGuest={hasGuestAccess} />
+        <CustomerReservationDetail
+          key={id}
+          reservationId={id}
+          isGuest={hasGuestAccess}
+          bankTransferDetails={getBankTransferDetails()}
+        />
       </main>
       <SiteFooter />
     </div>

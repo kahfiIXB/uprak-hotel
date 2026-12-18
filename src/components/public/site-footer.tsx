@@ -22,11 +22,11 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-5 pb-6 pt-12 sm:px-8 sm:pt-16">
         <div className="grid gap-10 border-b border-white/15 pb-10 md:grid-cols-[1.3fr_0.7fr_1fr] md:gap-12">
           <div>
-            <Link href="/" aria-label="VELORA - beranda" className="inline-flex min-h-11 items-center gap-3 rounded-md">
+            <Link href="/" aria-label="ZIFI - beranda" className="inline-flex min-h-11 items-center gap-3 rounded-md">
               <span className="grid h-11 w-11 place-items-center rounded-full border border-[#B58B58]/70 bg-white/5 text-[#E7D8C3]">
                 <Hotel size={19} aria-hidden="true" />
               </span>
-              <span className="text-sm font-semibold tracking-[0.16em]">VELORA</span>
+              <span className="text-sm font-semibold tracking-[0.16em]">ZIFI</span>
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-7 text-[#D5DFD9]">
               Ruang nyaman untuk beristirahat dan menikmati waktu selama perjalanan Anda.
@@ -71,7 +71,7 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-col gap-2 pt-5 text-xs text-[#D5DFD9] sm:flex-row sm:items-center sm:justify-between">
-          <p>&copy; VELORA</p>
+          <p>&copy; ZIFI</p>
           <p>Keramahan hangat, untuk perjalanan yang lebih nyaman.</p>
         </div>
       </div>

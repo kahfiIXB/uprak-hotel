@@ -5,7 +5,7 @@ export const instant = false;
 
 export default function GalleryPage() {
   const items = [
-    { src: "/images/velora-hero.webp", alt: "Kamar dan pemandangan hotel" },
+    { src: "/images/zifi-hotel-hero.webp", alt: "Kamar dan pemandangan hotel" },
     { src: "/images/room-deluxe.webp", alt: "Kamar deluxe" },
     { src: "/images/room-suite.webp", alt: "Suite hotel" },
     { src: "/images/pool.webp", alt: "Kolam renang hotel" },
@@ -17,7 +17,7 @@ export default function GalleryPage() {
       <main className="flex-1">
         <SiteHeader />
         <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
-          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold">Suasana VELORA</p>
+          <p className="text-sm font-semibold uppercase tracking-[0.2em] text-gold">Suasana ZIFI</p>
           <h1 className="mt-2 text-4xl font-semibold">Galeri</h1>
           <div className="mt-8 grid auto-rows-[220px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item, index) => (
