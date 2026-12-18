@@ -48,7 +48,14 @@ export function BookingRoomCard({
   const signInHref = `/login?returnTo=${encodeURIComponent(returnTo)}`;
 
   return (
-    <article className="flex h-full flex-col rounded-2xl border border-[#E3DACD] bg-white p-5 shadow-[0_12px_32px_rgba(51,44,37,0.06)] sm:p-6">
+    <article className="flex h-full flex-col rounded-2xl border border-[#E3DACD] bg-white shadow-[0_12px_32px_rgba(51,44,37,0.06)]">
+      <div
+        role="img"
+        aria-label={`Foto ilustrasi ${roomType.name}`}
+        className="h-44 rounded-t-2xl bg-cover bg-center"
+        style={{ backgroundImage: `linear-gradient(0deg, rgba(51,44,37,0.22), rgba(51,44,37,0.02)), url('${roomType.name.toLowerCase().includes("suite") ? "/images/room-suite.webp" : "/images/room-deluxe.webp"}')` }}
+      />
+      <div className="flex flex-1 flex-col p-5 sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#80603D]">{roomType.name}</p>
@@ -96,6 +103,7 @@ export function BookingRoomCard({
           isGuest={!canBook}
           signInHref={signInHref}
         />
+      </div>
       </div>
     </article>
   );

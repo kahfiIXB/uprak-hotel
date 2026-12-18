@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ExternalLink, RefreshCw, ShieldCheck } from "lucide-react";
+import { Printer, ShieldCheck } from "lucide-react";
 import { StatusBadge } from "@/src/components/ui/status-badge";
 import type {
   CustomerPaymentStatus,
@@ -10,18 +10,22 @@ import type {
 
 type Props = {
   reservationId: string;
+  reservationCode: string;
   reservationStatus: string;
+  roomLabel: string;
   payments: CustomerPaymentSummary[];
   onStatusUpdated: () => void;
 };
+
+type ManualProvider = "CASH" | "CARD" | "TRANSFER";
 
 const paymentStatusInfo: Record<
   CustomerPaymentStatus,
   { label: string; tone: "green" | "gold" | "taupe" | "red" }
 > = {
-  PENDING: { label: "Menunggu pembayaran", tone: "gold" },
-  SETTLEMENT: { label: "Berhasil", tone: "green" },
-  CAPTURE: { label: "Berhasil", tone: "green" },
+  PENDING: { label: "Menunggu konfirmasi staf", tone: "gold" },
+  SETTLEMENT: { label: "Lunas", tone: "green" },
+  CAPTURE: { label: "Lunas", tone: "green" },
   DENY: { label: "Ditolak", tone: "red" },
   EXPIRE: { label: "Kedaluwarsa", tone: "taupe" },
   CANCEL: { label: "Dibatalkan", tone: "taupe" },
@@ -41,141 +45,64 @@ function formatMoney(value: number) {
   }).format(value);
 }
 
-function isSafeSandboxUrl(value: unknown): value is string {
-  if (typeof value !== "string") return false;
-  try {
-    const url = new URL(value);
-    return url.protocol === "https:"
-      && url.hostname === "app.sandbox.midtrans.com"
-      && url.pathname.startsWith("/snap/v2/vtweb/");
-  } catch {
-    return false;
-  }
-}
-
-function getErrorMessage(payload: unknown, fallback: string) {
-  return isRecord(payload) && typeof payload.error === "string" ? payload.error : fallback;
-}
-
-function isStartedPayment(
-  value: unknown,
-): value is {
-  id: string;
-  orderId: string;
-  status: "PENDING";
-  grossAmount: number;
-  createdAt: string;
-} {
-  return isRecord(value)
-    && typeof value.id === "string"
-    && typeof value.orderId === "string"
-    && value.status === "PENDING"
-    && typeof value.grossAmount === "number"
-    && Number.isFinite(value.grossAmount)
-    && typeof value.createdAt === "string";
-}
-
-function getPaymentRequestError(payload: unknown, status: number) {
-  const message = getErrorMessage(payload, "");
-  if (
-    status === 503
-    || message.includes("Sandbox belum siap")
-    || message.includes("APP_BASE_URL")
-  ) {
-    return "Pembayaran Sandbox belum siap. Pastikan MIDTRANS_SERVER_KEY berisi Server Key Sandbox, MIDTRANS_IS_PRODUCTION=false, MIDTRANS_MOCK_MODE=false, dan APP_BASE_URL sesuai alamat aplikasi.";
-  }
-  return message || "Pembayaran belum dapat dimulai. Silakan coba kembali.";
+function formatDate(value: string) {
+  return new Intl.DateTimeFormat("id-ID", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date(value));
 }
 
 export function CustomerPaymentPanel({
   reservationId,
+  reservationCode,
   reservationStatus,
+  roomLabel,
   payments,
   onStatusUpdated,
 }: Props) {
-  const [working, setWorking] = useState<"start" | "status" | null>(null);
+  const [provider, setProvider] = useState<ManualProvider>("CASH");
+  const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
-  const [checkout, setCheckout] = useState<{
-    payment: CustomerPaymentSummary;
-    redirectUrl: string;
-  } | null>(null);
+  const [printingPayment, setPrintingPayment] = useState<CustomerPaymentSummary | null>(null);
   const requestInFlight = useRef(false);
-  const visiblePayments = checkout
-    ? [checkout.payment, ...payments.filter((payment) => payment.id !== checkout.payment.id)]
-    : payments;
-  const latestPayment = visiblePayments[0];
+  const latestPayment = payments[0];
   const canPay = reservationStatus === "PENDING";
 
   async function startPayment() {
     if (requestInFlight.current) return;
     requestInFlight.current = true;
-    setWorking("start");
+    setWorking(true);
     setError("");
     try {
       const response = await fetch("/api/hotel/payments", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ reservationId }),
+        body: JSON.stringify({
+          reservationId,
+          provider,
+        }),
       });
       const payload: unknown = await response.json().catch(() => null);
       if (!response.ok) {
-        throw new Error(getPaymentRequestError(payload, response.status));
+        throw new Error(
+          isRecord(payload) && typeof payload.error === "string"
+            ? payload.error
+            : "Pembayaran belum dapat dicatat.",
+        );
       }
-      if (
-        !isRecord(payload)
-        || !isStartedPayment(payload.payment)
-        || !isSafeSandboxUrl(payload.redirectUrl)
-      ) {
-        throw new Error("Tautan pembayaran Sandbox tidak valid.");
-      }
-      setCheckout({
-        payment: {
-          ...payload.payment,
-          paymentType: null,
-          expiresAt: null,
-          paidAt: null,
-        },
-        redirectUrl: payload.redirectUrl,
-      });
+      onStatusUpdated();
     } catch (requestError) {
-      console.error("Customer failed to start Midtrans payment", requestError);
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Pembayaran belum dapat dimulai. Silakan coba kembali.",
-      );
+      setError(requestError instanceof Error ? requestError.message : "Pembayaran belum dapat dicatat.");
     } finally {
       requestInFlight.current = false;
-      setWorking(null);
+      setWorking(false);
     }
   }
 
-  async function refreshStatus(orderId: string) {
-    if (requestInFlight.current) return;
-    requestInFlight.current = true;
-    setWorking("status");
-    setError("");
-    try {
-      const response = await fetch(`/api/midtrans/status/${encodeURIComponent(orderId)}`, {
-        method: "POST",
-      });
-      const payload: unknown = await response.json().catch(() => null);
-      if (!response.ok) {
-        throw new Error(getErrorMessage(payload, "Status pembayaran belum dapat diperbarui."));
-      }
-      setCheckout(null);
-      onStatusUpdated();
-    } catch (requestError) {
-      console.error("Customer failed to refresh Midtrans payment status", requestError);
-      setError(
-        requestError instanceof Error
-          ? requestError.message
-          : "Status pembayaran belum dapat diperbarui.",
-      );
-    } finally {
-      requestInFlight.current = false;
-      setWorking(null);
-    }
+  function printReceipt(payment: CustomerPaymentSummary) {
+    setPrintingPayment(payment);
+    window.setTimeout(() => window.print(), 50);
   }
 
   return (
@@ -186,20 +113,19 @@ export function CustomerPaymentPanel({
         </span>
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#80603D]">Pembayaran</p>
-          <h2 id="payment-panel-title" className="mt-1 text-xl font-semibold text-espresso">Status &amp; instruksi</h2>
+          <h2 id="payment-panel-title" className="mt-1 text-xl font-semibold text-espresso">Metode pembayaran</h2>
         </div>
       </div>
 
       <p className="mt-4 text-sm leading-6 text-[#66594C]">
-        Pembayaran dibuka melalui Midtrans Sandbox. Pilih metode pembayaran dan ikuti instruksi yang tampil di halaman Midtrans.
-        Setelah selesai, Anda akan kembali ke detail ini; gunakan tombol periksa status jika status belum berubah.
-        Status reservasi hanya diperbarui setelah server memverifikasi status transaksi.
+        Pilih metode pembayaran. Pembayaran akan berstatus menunggu konfirmasi staf sebelum reservasi dinyatakan dikonfirmasi.
       </p>
 
-      {visiblePayments.length > 0 ? (
+      {payments.length > 0 ? (
         <div className="mt-5 space-y-3">
-          {visiblePayments.map((payment) => {
+          {payments.map((payment) => {
             const info = paymentStatusInfo[payment.status];
+            const printable = payment.status === "SETTLEMENT" || payment.status === "CAPTURE";
             return (
               <article key={payment.id} className="rounded-xl border border-[#E3DACD] bg-white p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -210,7 +136,19 @@ export function CustomerPaymentPanel({
                       <p className="mt-1 text-xs text-taupe">Metode: {payment.paymentType}</p>
                     )}
                   </div>
-                  <StatusBadge tone={info.tone}>{info.label}</StatusBadge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <StatusBadge tone={info.tone}>{info.label}</StatusBadge>
+                    {printable && (
+                      <button
+                        type="button"
+                        onClick={() => printReceipt(payment)}
+                        className="inline-flex min-h-10 items-center gap-2 rounded-md border border-[#D8CEBF] px-3 text-xs font-semibold text-forest hover:bg-[#FAF7F0]"
+                      >
+                        <Printer size={15} aria-hidden="true" />
+                        Cetak struk
+                      </button>
+                    )}
+                  </div>
                 </div>
               </article>
             );
@@ -232,42 +170,50 @@ export function CustomerPaymentPanel({
         </p>
       )}
 
-      <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-        {checkout && latestPayment?.id === checkout.payment.id ? (
-          <a
-            href={checkout.redirectUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-forest px-5 text-sm font-semibold text-white hover:bg-[#1D3D32] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-forest"
-          >
-            Lanjutkan ke halaman pembayaran
-            <ExternalLink size={16} aria-hidden="true" />
-          </a>
-        ) : canPay && (
+      {canPay && latestPayment?.status !== "PENDING" && (
+        <div className="mt-5 grid gap-3 sm:grid-cols-[1fr_auto] sm:items-end">
+          <label className="grid gap-2 text-sm font-medium text-espresso">
+            Metode pembayaran
+            <select
+              value={provider}
+              onChange={(event) => setProvider(event.target.value as ManualProvider)}
+              className="h-11 rounded-md border border-[#D8CEBF] bg-white px-3 text-sm outline-none focus:border-forest focus:ring-2 focus:ring-forest/20"
+            >
+              <option value="CASH">Tunai</option>
+              <option value="CARD">Kartu</option>
+              <option value="TRANSFER">Transfer Bank</option>
+            </select>
+          </label>
           <button
             type="button"
-            onClick={startPayment}
-            disabled={working !== null}
-            aria-busy={working === "start"}
-            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-md bg-forest px-5 text-sm font-semibold text-white hover:bg-[#1D3D32] disabled:cursor-wait disabled:opacity-60"
+            onClick={() => void startPayment()}
+            disabled={working}
+            className="min-h-11 rounded-md bg-forest px-5 text-sm font-semibold text-white hover:bg-[#1D3D32] disabled:cursor-wait disabled:opacity-60"
           >
-            {working === "start" ? "Menyiapkan pembayaran..." : latestPayment?.status === "PENDING" ? "Siapkan tautan pembayaran" : "Bayar dengan Midtrans Sandbox"}
-            {working !== "start" && <ExternalLink size={16} aria-hidden="true" />}
+            {working ? "Mencatat..." : "Catat pembayaran"}
           </button>
-        )}
-        {latestPayment?.status === "PENDING" && (
-          <button
-            type="button"
-            onClick={() => void refreshStatus(latestPayment.orderId)}
-            disabled={working !== null}
-            aria-busy={working === "status"}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-md border border-[#D8CEBF] bg-white px-5 text-sm font-semibold text-forest hover:bg-[#FAF7F0] disabled:cursor-wait disabled:opacity-60"
-          >
-            <RefreshCw size={16} aria-hidden="true" />
-            {working === "status" ? "Memeriksa..." : "Periksa status"}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
+
+      {printingPayment && (
+        <div className="receipt-print" aria-hidden="true">
+          <div className="receipt-inner">
+            <p className="receipt-brand">UPRAK HOTEL</p>
+            <p className="receipt-title">STRUK PEMBAYARAN</p>
+            <div className="receipt-rule" />
+            <dl>
+              <div><dt>Reservasi</dt><dd>{reservationCode}</dd></div>
+              <div><dt>Kamar</dt><dd>{roomLabel}</dd></div>
+              <div><dt>Nomor transaksi</dt><dd>{printingPayment.orderId}</dd></div>
+              <div><dt>Metode</dt><dd>{printingPayment.paymentType ?? "-"}</dd></div>
+              <div><dt>Tanggal</dt><dd>{formatDate(printingPayment.paidAt ?? printingPayment.createdAt)}</dd></div>
+              <div><dt>Total</dt><dd>{formatMoney(printingPayment.grossAmount)}</dd></div>
+            </dl>
+            <div className="receipt-rule" />
+            <p className="receipt-footer">Terima kasih atas pembayaran Anda.</p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

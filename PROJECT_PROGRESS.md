@@ -653,3 +653,41 @@
 #### Remaining work
 - Real Midtrans Sandbox credentials remain required for an actual hosted payment test.
 - Run a full browser checkout and payment-status test after Sandbox credentials are configured.
+
+### Manual payment and hotel image follow-up
+- Replaced the customer-facing Midtrans/Snap payment flow with manual payment choices for CASH, CARD, and TRANSFER.
+- Customer payments are created server-side from the reservation amount and enter `PENDING` until staff confirmation.
+- Staff can create manual payments, confirm settlement, and reject or cancel payment records from the dashboard.
+- Added printable 80 mm receipts for confirmed/manual settlements in the customer detail and payment dashboard.
+- Removed Midtrans configuration variables from `.env.example`; local unused Midtrans credential variables were cleaned from `.env`.
+- Added local image assets for the hotel hero, deluxe room, suite room, pool, and spa; gallery, facilities, room cards, and booking cards now display images.
+
+#### Files changed for manual payment and images
+- `app/dashboard/payments/page.tsx`
+- `app/api/hotel/payments/route.ts`
+- `app/api/hotel/payments/[id]/route.ts`
+- `app/api/hotel/reservations/[id]/route.ts`
+- `app/gallery/page.tsx`
+- `app/facilities/page.tsx`
+- `app/page.tsx`
+- `app/rooms/page.tsx`
+- `app/globals.css`
+- `.env.example`
+- `src/components/dashboard/payment-management.tsx`
+- `src/components/customer-payment-panel.tsx`
+- `src/components/customer-reservations.tsx`
+- `src/components/public/room-card.tsx`
+- `src/components/public/booking-room-card.tsx`
+- `src/lib/payments/customer-payment.ts`
+- `src/lib/hotel/validators.ts`
+- `public/images/`
+- `PROJECT_PROGRESS.md`
+
+#### Validation
+- ESLint: passed.
+- TypeScript type-check: passed.
+- Production build: passed, including all application routes.
+- Aiven MySQL migration status: up to date.
+- Manual payment API test passed: CASH payment created in `PENDING`, staff confirmed it to `SETTLEMENT`, and reservation changed to `CONFIRMED`.
+- Temporary reservation, payment, history, and audit test records were removed.
+- Browser validation of `/gallery` passed at desktop width; room, pool, suite, spa, and hero assets loaded locally.

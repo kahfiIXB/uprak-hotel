@@ -9,18 +9,24 @@ type RoomCardProps = {
   sizeSqm: number | null;
   facilities: string[];
   color: string;
+  imageUrl?: string;
 };
 
-export function RoomCard({ name, price, description, capacity, sizeSqm, facilities, color }: RoomCardProps) {
+export function RoomCard({ name, price, description, capacity, sizeSqm, facilities, color, imageUrl }: RoomCardProps) {
   return (
     <article className="group rounded-2xl border border-[#E3DACD] bg-white shadow-[0_12px_32px_rgba(51,44,37,0.06)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_18px_40px_rgba(51,44,37,0.11)] motion-reduce:transform-none motion-reduce:transition-none">
-      <div aria-hidden="true" className={`relative grid h-44 place-items-center overflow-hidden rounded-t-2xl ${color}`}>
-        <div className="absolute -right-10 -top-14 h-48 w-48 rounded-full border border-white/40" />
-        <div className="absolute -bottom-24 -left-10 h-48 w-48 rounded-full border border-white/40" />
-        <span className="relative grid h-16 w-16 place-items-center rounded-2xl border border-white/50 bg-white/30 text-forest shadow-sm backdrop-blur-sm">
-          <BedDouble size={30} strokeWidth={1.5} />
-        </span>
-        <span className="absolute bottom-4 left-5 text-xs font-semibold uppercase tracking-[0.18em] text-espresso/75">
+      <div
+        aria-label={`Foto ilustrasi ${name}`}
+        role="img"
+        className={`relative h-44 overflow-hidden rounded-t-2xl bg-cover bg-center ${color}`}
+        style={imageUrl ? { backgroundImage: `linear-gradient(0deg, rgba(51,44,37,0.28), rgba(51,44,37,0.04)), url('${imageUrl}')` } : undefined}
+      >
+        {!imageUrl && (
+          <span className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-2xl border border-white/50 bg-white/30 text-forest shadow-sm backdrop-blur-sm">
+            <BedDouble size={30} strokeWidth={1.5} />
+          </span>
+        )}
+        <span className="absolute bottom-4 left-5 text-xs font-semibold uppercase tracking-[0.18em] text-white drop-shadow">
           Kamar & suite
         </span>
       </div>

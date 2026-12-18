@@ -211,6 +211,7 @@ async function RoomsPageContent({
                   capacity={roomType.capacity}
                   sizeSqm={roomType.sizeSqm}
                   facilities={roomType.facilities.map(({ facility }) => facility.name)}
+                  imageUrl={index % 2 === 0 ? "/images/room-deluxe.webp" : "/images/room-suite.webp"}
                   color={index % 2 === 0
                     ? "bg-[linear-gradient(135deg,#E7D8C3,#A8B69E)]"
                     : "bg-[linear-gradient(135deg,#CDBCA6,#8A9B8B)]"}

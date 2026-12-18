@@ -19,10 +19,18 @@ export default async function FacilitiesPage() {
           {facilities.map((facility, index) => {
             const Icon = iconFor(index);
             return (
-            <article key={facility.id} className="rounded-xl border border-[#E3DACD] bg-white p-6">
+            <article key={facility.id} className="overflow-hidden rounded-xl border border-[#E3DACD] bg-white">
+              <div
+                role="img"
+                aria-label={`Gambar fasilitas ${facility.name}`}
+                className="h-36 bg-cover bg-center"
+                style={{ backgroundImage: `linear-gradient(0deg, rgba(51,44,37,0.18), transparent), url('${index % 2 === 0 ? "/images/pool.webp" : "/images/spa.webp"}')` }}
+              />
+              <div className="p-6">
               <span className="grid h-11 w-11 place-items-center rounded-lg bg-champagne text-forest"><Icon size={20} /></span>
               <h2 className="mt-4 text-xl font-semibold">{facility.name}</h2>
               <p className="mt-2 text-sm text-taupe">Fasilitas tersedia untuk tamu VELORA.</p>
+              </div>
             </article>
             );
           })}

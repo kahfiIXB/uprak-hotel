@@ -364,7 +364,11 @@ export function CustomerReservationDetail({
       </section>
       <CustomerPaymentPanel
         reservationId={reservation.id}
+        reservationCode={reservation.code}
         reservationStatus={reservation.status}
+        roomLabel={reservation.room
+          ? `${reservation.room.roomType.name} - Kamar ${reservation.room.roomNumber}`
+          : "Informasi kamar belum tersedia"}
         payments={reservation.payments}
         onStatusUpdated={() => setAttempt((value) => value + 1)}
       />

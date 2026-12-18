@@ -5,10 +5,9 @@ import { isSameOrigin } from "@/src/lib/auth/security";
 import { getSession } from "@/src/lib/auth/session";
 import { paymentCreateSchema } from "@/src/lib/hotel/validators";
 import { customerPaymentCreateSchema } from "@/src/lib/hotel/validators";
-import { createMidtransSnap, getMidtransSandboxServerKey } from "@/src/lib/payments/midtrans";
 import {
   CustomerPaymentError,
-  startReservationPayment,
+  startManualReservationPayment,
 } from "@/src/lib/payments/customer-payment";
 import {
   getGuestReservationAccessToken,
@@ -56,16 +55,28 @@ export async function POST(request: NextRequest) {
       return Response.json({ error: "Reservasi tidak ditemukan" }, { status: 404 });
     }
     try {
-      return Response.json(
-        await startReservationPayment(parsedCustomerPayment.data.reservationId, paymentAccess),
-        { status: 201 },
+      const payment = await startManualReservationPayment(
+        parsedCustomerPayment.data.reservationId,
+        paymentAccess,
+        parsedCustomerPayment.data.provider,
+        parsedCustomerPayment.data.paymentType,
       );
+      return Response.json({
+        payment: {
+          id: payment.id,
+          orderId: payment.orderId,
+          status: payment.status,
+          grossAmount: payment.grossAmount.toNumber(),
+          paymentType: payment.paymentType,
+          createdAt: payment.createdAt.toISOString(),
+        },
+      }, { status: 201 });
     } catch (error) {
       if (error instanceof CustomerPaymentError) {
         return Response.json({ error: error.message }, { status: error.status });
       }
-      console.error("Customer Midtrans payment initiation failed", error);
-      return Response.json({ error: "Pembayaran belum dapat dimulai. Silakan coba kembali." }, { status: 502 });
+      console.error("Customer manual payment initiation failed", error);
+      return Response.json({ error: "Pembayaran belum dapat dicatat. Silakan coba kembali." }, { status: 500 });
     }
   }
 
@@ -73,16 +84,6 @@ export async function POST(request: NextRequest) {
   if (!auth.ok) return Response.json({ error: auth.error }, { status: auth.status });
   const parsed = paymentCreateSchema.safeParse(body);
   if (!parsed.success) return Response.json({ error: parsed.error.issues[0]?.message ?? "Data tidak valid" }, { status: 400 });
-  if (parsed.data.provider === "MIDTRANS") {
-    try {
-      getMidtransSandboxServerKey();
-    } catch (error) {
-      return Response.json(
-        { error: error instanceof Error ? error.message : "Konfigurasi Midtrans Sandbox tidak valid" },
-        { status: 503 },
-      );
-    }
-  }
   const reservation = await prisma.reservation.findUnique({
     where: { id: parsed.data.reservationId },
     include: { customer: { include: { user: true } } },
@@ -90,10 +91,6 @@ export async function POST(request: NextRequest) {
   if (!reservation) return Response.json({ error: "Reservasi tidak ditemukan" }, { status: 404 });
   if (parsed.data.grossAmount !== reservation.totalAmount.toNumber()) {
     return Response.json({ error: "Nominal harus sesuai total reservasi" }, { status: 400 });
-  }
-  const customerEmail = reservation.customer.email ?? reservation.customer.user?.email;
-  if (!customerEmail) {
-    return Response.json({ error: "Email kontak reservasi tidak tersedia" }, { status: 409 });
   }
   const payment = await prisma.$transaction(async (tx) => {
     const created = await tx.payment.create({
@@ -121,27 +118,5 @@ export async function POST(request: NextRequest) {
     });
     return created;
   });
-  if (parsed.data.provider === "MIDTRANS") {
-    try {
-      const snap = await createMidtransSnap({
-        orderId: payment.orderId,
-        grossAmount: parsed.data.grossAmount,
-        customerName: reservation.customer.fullName,
-        customerEmail,
-        customerPhone: reservation.customer.phone,
-      });
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { snapToken: snap.snapToken },
-      });
-      return Response.json(
-        { ...payment, snapToken: snap.snapToken, redirectUrl: snap.redirectUrl },
-        { status: 201 },
-      );
-    } catch (error) {
-      console.error("Staff Midtrans payment initiation failed", error);
-      return Response.json({ error: "Pembayaran Midtrans Sandbox belum dapat dimulai." }, { status: 502 });
-    }
-  }
   return Response.json(payment, { status: 201 });
 }

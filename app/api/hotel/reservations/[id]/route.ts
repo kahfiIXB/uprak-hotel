@@ -27,7 +27,6 @@ const customerReservationDetailSelect = {
     },
   },
   payments: {
-    where: { provider: "MIDTRANS" },
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
