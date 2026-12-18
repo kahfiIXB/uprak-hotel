@@ -787,3 +787,13 @@
 - TypeScript (`tsc --noEmit --incremental false`): passed.
 - Production build (`npm run build`): passed; 49 static pages generated.
 - Database-mutating QA was not run because `.env` points to Aiven rather than the permitted local QA database.
+
+### Follow-up - supplied ZIFI Hotel & Suites logo
+- Optimized the supplied logo to `public/images/zifi-logo.webp` and reused it across the public navigation, footer, dashboard sidebar, authentication header, and error screens.
+- Added a shared responsive `BrandLogo` component.
+
+#### Validation
+- ESLint: passed.
+- TypeScript (`tsc --noEmit --incremental false`): passed.
+- Production build (`npm run build`): passed.
+- Production browser smoke test displayed the new logo on the home page; the logo asset returned HTTP 200.

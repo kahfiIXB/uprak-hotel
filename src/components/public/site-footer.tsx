@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { ArrowUpRight, Hotel } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
+import { BrandLogo } from "@/src/components/brand-logo";
 
 const navigationLinks = [
   { href: "/", label: "Beranda" },
@@ -22,11 +23,8 @@ export function SiteFooter() {
       <div className="mx-auto max-w-7xl px-5 pb-6 pt-12 sm:px-8 sm:pt-16">
         <div className="grid gap-10 border-b border-white/15 pb-10 md:grid-cols-[1.3fr_0.7fr_1fr] md:gap-12">
           <div>
-            <Link href="/" aria-label="ZIFI - beranda" className="inline-flex min-h-11 items-center gap-3 rounded-md">
-              <span className="grid h-11 w-11 place-items-center rounded-full border border-[#B58B58]/70 bg-white/5 text-[#E7D8C3]">
-                <Hotel size={19} aria-hidden="true" />
-              </span>
-              <span className="text-sm font-semibold tracking-[0.16em]">ZIFI</span>
+            <Link href="/" aria-label="ZIFI Hotel & Suites - beranda" className="inline-flex items-center rounded-md">
+              <BrandLogo size="large" />
             </Link>
             <p className="mt-5 max-w-sm text-sm leading-7 text-[#D5DFD9]">
               Ruang nyaman untuk beristirahat dan menikmati waktu selama perjalanan Anda.

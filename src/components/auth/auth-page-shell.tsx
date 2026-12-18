@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, Hotel } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { BrandLogo } from "@/src/components/brand-logo";
 
 type AuthPageShellProps = {
   eyebrow: string;
@@ -16,10 +17,7 @@ export function AuthPageShell({ eyebrow, title, description, asideDescription, c
       <header className="border-b border-[#E3DACD] bg-ivory/90">
         <div className="mx-auto flex min-h-16 max-w-7xl items-center justify-between gap-4 px-5 sm:px-8">
           <Link href="/" className="inline-flex min-h-11 items-center gap-3 rounded-lg">
-            <span className="grid h-10 w-10 place-items-center rounded-full bg-forest text-white">
-              <Hotel size={18} aria-hidden="true" />
-            </span>
-            <span className="text-sm font-bold tracking-[0.12em] text-espresso">ZIFI</span>
+            <BrandLogo size="compact" />
           </Link>
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-forest hover:bg-white">
             <ArrowLeft size={16} aria-hidden="true" />

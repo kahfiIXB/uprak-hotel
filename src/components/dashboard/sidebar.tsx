@@ -1,10 +1,10 @@
 "use client";
 
 import type { Role } from "@prisma/client";
-import { Hotel } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { getDashboardNavigation, isDashboardRouteActive } from "@/src/components/dashboard/navigation-items";
+import { BrandLogo } from "@/src/components/brand-logo";
 
 type DashboardSidebarProps = {
   role: Role;
@@ -17,12 +17,9 @@ export function DashboardSidebar({ role }: DashboardSidebarProps) {
 
   return (
     <aside className="hidden min-h-screen flex-col bg-[#1D3D32] px-4 py-6 text-white lg:sticky lg:top-0 lg:flex lg:h-screen lg:overflow-y-auto">
-      <Link href="/dashboard" className="flex min-h-11 items-center gap-3 rounded-lg px-3">
-        <span className="grid h-10 w-10 place-items-center rounded-lg bg-white/10">
-          <Hotel size={20} aria-hidden="true" />
-        </span>
+      <Link href="/dashboard" className="flex items-center gap-3 rounded-lg px-3">
+        <BrandLogo size="medium" />
         <div>
-          <p className="font-semibold tracking-wide">ZIFI</p>
           <p className="text-xs text-[#C9D7D1]">Panel operasional</p>
         </div>
       </Link>
